@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Intern Performance Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Updated XLSX library for better compatibility -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- Core jsPDF library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.3.1/jspdf.umd.min.js"></script>
+    <!-- FIX: Added jspdf-autotable plugin for table generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.15/jspdf.plugin.autotable.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f8fa;
+        }
+
+        .sidebar {
+            width: 16rem;
+            background-color: #ffffff;
+            border-right: 1px solid #e5e7eb;
+            transition: transform 0.3s ease-in-out;
+            transform: translateX(-100%);
+        }
+
+        .sidebar.active {
+            transform: translateX(0);
+        }
+
+        @media (min-width: 1024px) {
+            .sidebar {
+                transform: translateX(0);
+            }
+
+            .main-content {
+                margin-left: 16rem;
+            }
+        }
+
+        /* Additional mobile optimizations */
+        @media (max-width: 480px) {
+            .mobile-compact {
+                padding: 12px !important;
+            }
+
+            .mobile-text {
+                font-size: 14px !important;
+            }
+        }
+    </style>
+</head>
+
+<body class="antialiased">
+    <!-- Mobile Menu Overlay -->
+    <div id="mobileMenuOverlay" class="fixed inset-0 z-40 bg-black bg-opacity-50 lg:hidden hidden"></div>
+
+    <!-- Header -->
+    <header class="bg-white border-b border-gray-200 fixed top-0 left-0 right-0 z-30 lg:left-64">
+        <div class="flex items-center justify-between px-3 sm:px-4 py-3">
+            <!-- Left Section -->
+            <div class="flex items-center flex-1 space-x-3">
+                <!-- Mobile Menu Button -->
+                <button id="mobileMenuBtn" class="lg:hidden p-2 rounded-md hover:bg-gray-100">
+                    <i class="fas fa-bars text-gray-600"></i>
+                </button>
+
+                <!-- Logo (visible on mobile) -->
+                <div class="lg:hidden flex items-center">
+                    <div class="w-7 h-7 sm:w-8 sm:h-8 bg-black rounded-lg flex items-center justify-center mr-2">
+                        <span class="text-white font-bold text-xs sm:text-sm">I</span>
+                    </div>
+                    <span class="font-semibold text-gray-900 text-sm sm:text-base">InternHub</span>
+                </div>
+            </div>
+
+            <!-- Right Section -->
+            <div class="flex items-center space-x-2 sm:space-x-4">
+                <!-- Export Section -->
+                <div class="relative text-left">
+
+                    <!-- Desktop Export Button (hidden on mobile) -->
+                    <div class="hidden sm:inline-block">
+                        <button id="exportBtn" type="button"
+                            class="inline-flex justify-center items-center py-2 px-4 rounded-lg text-sm font-medium text-white bg-black hover:bg-gray-800 transition-colors shadow">
+                            <i class="fas fa-download mr-2"></i>
+                            Export
+                        </button>
+                        <!-- Dropdown for Desktop -->
+                        <div id="exportDropdown"
+                            class="origin-top-right absolute right-0 mt-2 w-40 rounded-md shadow-lg bg-white ring-1 ring-black ring-opacity-5 hidden z-10">
+                            <div class="py-1">
+                                <button id="exportCsv"
+                                    class="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Download
+                                    CSV</button>
+                                <button id="exportExcel"
+                                    class="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Download
+                                    Excel</button>
+                                <button id="exportPdf"
+                                    class="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Download
+                                    PDF</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Mobile Export Button (hidden on desktop) -->
+                    <div class="sm:hidden inline-block">
+                        <button id="mobileExportBtn" type="button"
+                            class="inline-flex justify-center items-center p-2 rounded-full text-white bg-black hover:bg-gray-800 transition-colors shadow">
+                            <i class="fas fa-download"></i>
+                        </button>
+                        <!-- Dropdown for Mobile -->
+                        <div id="mobileExportDropdown"
+                            class="origin-top-right absolute right-0 mt-2 w-40 rounded-md shadow-lg bg-white ring-1 ring-black ring-opacity-5 hidden z-10">
+                            <div class="py-1">
+                                <button id="mobileExportCsv"
+                                    class="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">CSV</button>
+                                <button id="mobileExportExcel"
+                                    class="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Excel</button>
+                                <button id="mobileExportPdf"
+                                    class="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">PDF</button>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+
+                <!-- Notifications -->
+                <div class="relative">
+                    <button id="notificationBtn"
+                        class="relative p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-md">
+                        <i class="fas fa-bell text-sm"></i>
+                        <span class="absolute -top-1 -right-1 w-2 h-2 bg-red-500 rounded-full"></span>
+                    </button>
+
+                    <!-- Notifications Dropdown -->
+                    <div id="notificationDropdown"
+                        class="hidden absolute right-0 mt-2 w-80 bg-white rounded-lg shadow-lg border border-gray-200 z-50">
+                        <div class="p-3 border-b border-gray-200">
+                            <h3 class="text-sm font-semibold text-gray-900">Notifications</h3>
+                        </div>
+                        <div class="max-h-64 overflow-y-auto">
+                            <div class="p-3 hover:bg-gray-50 border-b border-gray-100">
+                                <div class="flex items-start space-x-3">
+                                    <div class="w-2 h-2 bg-blue-500 rounded-full mt-2"></div>
+                                    <div class="flex-1">
+                                        <p class="text-sm text-gray-900">New task assigned: Q3 Report Analysis</p>
+                                        <p class="text-xs text-gray-500 mt-1">2 minutes ago</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="p-3 hover:bg-gray-50 border-b border-gray-100">
+                                <div class="flex items-start space-x-3">
+                                    <div class="w-2 h-2 bg-green-500 rounded-full mt-2"></div>
+                                    <div class="flex-1">
+                                        <p class="text-sm text-gray-900">Feedback received on your report</p>
+                                        <p class="text-xs text-gray-500 mt-1">1 hour ago</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="p-3 hover:bg-gray-50">
+                                <div class="flex items-start space-x-3">
+                                    <div class="w-2 h-2 bg-yellow-500 rounded-full mt-2"></div>
+                                    <div class="flex-1">
+                                        <p class="text-sm text-gray-900">Attendance update required</p>
+                                        <p class="text-xs text-gray-500 mt-1">3 hours ago</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="p-3 border-t border-gray-200 text-center">
+                            <a href="#" class="text-sm text-blue-600 hover:text-blue-800">View all notifications</a>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- User Profile Dropdown -->
+                <div class="relative">
+                    <button id="profileBtn"
+                        class="flex items-center space-x-1 sm:space-x-2 cursor-pointer hover:bg-gray-100 rounded-lg p-1">
+                        <div>
+                            <picture>
+                                <!-- ✅ Tailwind profile image -->
+                                <img id="profile_img" alt="Profile image"
+                                    class="w-10 h-10 rounded-full object-cover border border-gray-300" />
+                            </picture>
+                        </div>
+                        <span class="hidden sm:block text-xs sm:text-sm font-medium text-gray-700" id="iname">John</span>
+                        <i class="fas fa-chevron-down text-xs text-gray-500"></i>
+                    </button>
+
+                    <!-- Profile Dropdown -->
+                    <div id="profileDropdown"
+                        class="hidden absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg border border-gray-200 z-50">
+                        <div class="p-3 border-b border-gray-200">
+                            <p class="text-sm font-semibold text-gray-900" id="ifname">John Doe</p>
+                            <p class="text-xs text-gray-500">Intern</p>
+                        </div>
+                        <div class="py-2">
+                            <a href="#" class="flex items-center px-3 py-2 text-sm text-gray-700 hover:bg-gray-50">
+                                <i class="fas fa-user w-4 text-center mr-3"></i>
+                                View Profile
+                            </a>
+                            <a href="#" class="flex items-center px-3 py-2 text-sm text-gray-700 hover:bg-gray-50">
+                                <i class="fas fa-cog w-4 text-center mr-3"></i>
+                                Settings
+                            </a>
+                            <a href="#" class="flex items-center px-3 py-2 text-sm text-gray-700 hover:bg-gray-50">
+                                <i class="fas fa-life-ring w-4 text-center mr-3"></i>
+                                Help & Support
+                            </a>
+                            <hr class="my-2">
+                            <a href="#" class="flex items-center px-3 py-2 text-sm text-red-600 hover:bg-red-50">
+                                <i class="fas fa-sign-out-alt w-4 text-center mr-3"></i>
+                                Logout
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+
+
+    <!-- Sidebar -->
+    <aside id="sidebar"
+        class="fixed left-0 top-0 w-64 h-full bg-white border-r border-gray-200 z-50 transform -translate-x-full lg:translate-x-0 transition-transform duration-300">
+        <!-- Logo -->
+        <div class="flex items-center px-6 py-4 border-b border-gray-200">
+            <div class="w-8 h-8 bg-black rounded-lg flex items-center justify-center mr-3">
+                <span class="text-white font-bold text-sm">I</span>
+            </div>
+            <span class="font-semibold text-gray-900 text-lg">InternHub</span>
+        </div>
+
+        <!-- Navigation -->
+        <nav class="flex-1 px-4 py-6 overflow-y-auto custom-scrollbar">
+            <ul class="space-y-2">
+                <li>
+                    <a href="Intern-Dadhboard.html"
+                        class="flex items-center px-3 py-2 text-gray-600 hover:text-gray-900 hover:bg-gray-50 rounded-lg">
+                        <i class="fas fa-th-large w-5 text-center mr-3"></i>
+                        Dashboard
+                    </a>
+                </li>
+                <li>
+                    <a href="Intern-Attendence.html"
+                        class="flex items-center px-3 py-2 text-gray-600 hover:text-gray-900 hover:bg-gray-50 rounded-lg">
+                        <i class="fas fa-calendar-check w-5 text-center mr-3"></i>
+                        My Attendance
+                    </a>
+                </li>
+                <li>
+                    <a href="Intern-Report-page.html"
+                        class="flex items-center px-3 py-2 text-gray-600 hover:text-gray-900 hover:bg-gray-50 rounded-lg">
+                        <i class="fas fa-file-alt w-5 text-center mr-3"></i>
+                        My Reports
+                    </a>
+                </li>
+                <li>
+                    <a href="Intern-Performance.html" class="flex items-center px-3 py-2 text-gray-900 bg-gray-100 rounded-lg font-medium">
+                        <i class="fas fa-chart-line w-5 text-center mr-3"></i>
+                        My Performance
+                    </a>
+                </li>
+
+                <li>
+                    <a href="Intern-Document-page.html"
+                        class="flex items-center px-3 py-2 text-gray-600 hover:text-gray-900 hover:bg-gray-50 rounded-lg">
+                        <i class="fas fa-folder w-5 text-center mr-3"></i>
+                        My Documents
+                    </a>
+                </li>
+            </ul>
+
+
+
+
+            <!-- Digital Clock Section -->
+            <div class="mt-4">
+                <div class="text-xs text-gray-500 mb-1">India Standard Time (IST)</div>
+                <div id="digitalClock" class="bg-white rounded-lg px-4 py-2 shadow-sm">
+                    <div class="font-mono text-lg font-semibold text-gray-800" id="timeDisplay">
+                        00:00:00
+                    </div>
+                    <div class="text-xs text-gray-500" id="dateDisplay">
+                        Loading...
+                    </div>
+                </div>
+            </div>
+            </div>
+            </div>
+        </nav>
+    </aside>
+
+
+    <!-- Main Content Area -->
+    <main class="main-content min-h-screen pt-4 pb-12 lg:pb-4 lg:pt-8 relative z-10">
+        <!-- Header -->
+        <header class="bg-white border-b border-gray-200 fixed top-0 left-0 right-0 z-30 lg:left-64">
+            <div class="flex items-center justify-between px-4 py-3">
+                <!-- Mobile Menu Button -->
+                <button id="mobileMenuBtn" class="lg:hidden p-2 rounded-md hover:bg-gray-100">
+                    <i class="fas fa-bars text-gray-600"></i>
+                </button>
+                <!-- Filters -->
+                <div class="flex items-center space-x-2">
+                    <select id="dateRangeFilter" class="rounded-md border border-gray-300 p-1 text-sm">
+                        <option value="last30days">Last 30 Days</option>
+                        <option value="last90days">Last 90 Days</option>
+                    </select>
+
+                    <select id="projectFilter" class="rounded-md border border-gray-300 p-1 text-sm">
+                        <option value="all">All Projects</option>
+                        <option value="alpha">Project Alpha</option>
+                        <option value="beta">Project Beta</option>
+                    </select>
+                </div>
+
+                <!-- User Profile -->
+                <div class="flex items-center space-x-2">
+                    <div class="w-8 h-8 bg-gray-300 rounded-full flex items-center justify-center">
+                        <span class="text-sm font-medium text-gray-700">I</span>
+                    </div>
+                    <span class="hidden sm:block text-sm font-medium text-gray-700">Intern Name</span>
+                </div>
+            </div>
+            </div>
+        </header>
+
+        <div class="p-4 lg:p-8 mt-16 lg:mt-0">
+            <!-- A. Performance Summary Cards (Top Row) -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 lg:gap-6 mb-8 mt-4">
+                <!-- Overall Score Card -->
+                <div class="bg-white rounded-xl p-6 border border-gray-200">
+                    <div class="flex items-center justify-between mb-2">
+                        <div class="w-10 h-10 bg-green-100 rounded-full flex items-center justify-center">
+                            <i class="fas fa-trophy text-green-600"></i>
+                        </div>
+                    </div>
+                    <h3 id="overallScore" class="text-2xl font-bold text-gray-900">82%</h3>
+                    <p class="text-sm text-gray-600">Overall Score</p>
+                    <div class="relative w-full h-2 bg-gray-200 rounded-full mt-4">
+                        <div id="overallScoreProgress" class="absolute h-2 bg-green-500 rounded-full"
+                            style="width: 82%;"></div>
+                    </div>
+                </div>
+
+                <!-- Task Completion Card -->
+                <div class="bg-white rounded-xl p-6 border border-gray-200">
+                    <div class="flex items-center justify-between mb-2">
+                        <div class="w-10 h-10 bg-yellow-100 rounded-full flex items-center justify-center">
+                            <i class="fas fa-check-circle text-yellow-600"></i>
+                        </div>
+                    </div>
+                    <h3 id="tasksCompleted" class="text-2xl font-bold text-gray-900">45/50</h3>
+                    <p class="text-sm text-gray-600">Tasks Completed</p>
+                    <div class="relative w-full h-2 bg-gray-200 rounded-full mt-4">
+                        <div id="tasksCompletedProgress" class="absolute h-2 bg-yellow-500 rounded-full"
+                            style="width: calc(45/50 * 100%);"></div>
+                    </div>
+                </div>
+
+                <!-- Average Task Completion Time -->
+                <div class="bg-white rounded-xl p-6 border border-gray-200">
+                    <div class="flex items-center justify-between mb-2">
+                        <div class="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
+                            <i class="fas fa-clock text-blue-600"></i>
+                        </div>
+                    </div>
+                    <h3 id="avgCompletionTime" class="text-2xl font-bold text-gray-900">2.5 hrs</h3>
+                    <p class="text-sm text-gray-600">Avg. Completion Time</p>
+                </div>
+            </div>
+
+            <!-- B. Detailed Performance Display (Center Section) -->
+            <div class="bg-white rounded-xl p-6 border border-gray-200 mb-8">
+                <div class="flex items-center justify-between mb-6">
+                    <h2 class="text-lg font-semibold text-gray-900">Performance Trend</h2>
+                    <div class="flex items-center space-x-4 text-sm text-gray-600">
+                        <span id="chartRangeLabel">Last 30 Days</span>
+                    </div>
+                </div>
+                <div class="h-64">
+                    <canvas id="performanceChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Feedback List -->
+            <div class="bg-white rounded-xl border border-gray-200 mb-8">
+                <div class="p-6 border-b border-gray-200 flex items-center justify-between">
+                    <h2 class="text-lg font-semibold text-gray-900">Recent Feedback</h2>
+                    <div class="relative">
+                        <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+                        <input type="text" id="feedbackSearch" placeholder="Search feedback..."
+                            class="pl-10 pr-4 py-2 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th
+                                    class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                    Reviewer</th>
+                                <th
+                                    class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                    Project/Task</th>
+                                <th
+                                    class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                    Rating</th>
+                                <th
+                                    class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                    Comments</th>
+                            </tr>
+                        </thead>
+                        <tbody id="feedbackTableBody" class="bg-white divide-y divide-gray-200">
+                            <tr data-project="alpha">
+                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">gopi kalyan</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">Performance page</td>
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    <div class="flex text-yellow-400">
+                                        <i class="fas fa-star"></i>
+                                        <i class="fas fa-star"></i>
+                                        <i class="fas fa-star"></i>
+                                        <i class="fas fa-star"></i>
+                                        <i class="far fa-star"></i>
+                                    </div>
+                                </td>
+                                <td class="px-6 py-4 text-sm text-gray-600 max-w-sm">Great work, You were very quick and
+                                    efficient.</td>
+                            </tr>
+                            <tr data-project="beta">
+                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">Gopi kalyan</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">Attendance</td>
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    <div class="flex text-yellow-400">
+                                        <i class="fas fa-star"></i>
+                                        <i class="fas fa-star"></i>
+                                        <i class="fas fa-star"></i>
+                                        <i class="fas fa-star"></i>
+                                        <i class="fas fa-star"></i>
+                                    </div>
+                                </td>
+                                <td class="px-6 py-4 text-sm text-gray-600 max-w-sm">Exceeded expectations on the user
+                                    interface design. Excellent attention to detail.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- C. Feedback & Insights (Bottom Section) -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 lg:gap-6">
+                <!-- Feedback Panel -->
+
+                <!-- Insights Card 1 -->
+                <div class="bg-white rounded-xl p-6 border border-gray-200">
+                    <h3 class="text-sm font-semibold text-gray-500 mb-2">Top Performer</h3>
+                    <div class="flex items-center space-x-3">
+                        <div class="w-10 h-10 bg-green-500 rounded-full flex items-center justify-center">
+                            <i class="fas fa-award text-white"></i>
+                        </div>
+                        <div>
+                            <p class="text-base font-semibold text-gray-900" id="topPerformerName">Venkat</p>
+                            <p class="text-xs text-gray-600">This month's top performer</p>
+                            <p class="text-xs text-gray-600" id="topPerformerRate">(100%)</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Insights Card 2 -->
+                <div class="bg-white rounded-xl p-6 border border-gray-200">
+                    <h3 class="text-sm font-semibold text-gray-500 mb-2">Needs Support</h3>
+                    <div class="flex items-center space-x-3">
+                        <div class="w-10 h-10 bg-red-500 rounded-full flex items-center justify-center">
+                            <i class="fas fa-user-times text-white"></i>
+                        </div>
+                        <div>
+                            <p class="text-base font-semibold text-gray-900" id="needsSupportName">Intern X needs support</p>
+                            <p class="text-xs text-gray-600">Low score trend</p>
+                            <p class="text-xs text-gray-600" id="needsSupportRate">(100%)</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Achievements/Badges (Optional) -->
+            <div class="bg-white rounded-xl p-6 border border-gray-200 mt-8">
+                <h2 class="text-lg font-semibold text-gray-900 mb-4">Achievements</h2>
+                <div class="flex flex-wrap gap-4">
+                    <div class="flex flex-col items-center">
+                        <i class="fas fa-star text-4xl text-yellow-500"></i>
+                        <span class="text-xs text-gray-600 mt-2">Team Player</span>
+                    </div>
+                    <div class="flex flex-col items-center">
+                        <i class="fas fa-fire text-4xl text-orange-500"></i>
+                        <span class="text-xs text-gray-600 mt-2">On Fire</span>
+                    </div>
+                    <div class="flex flex-col items-center">
+                        <i class="fas fa-briefcase text-4xl text-blue-500"></i>
+                        <span class="text-xs text-gray-600 mt-2">Project Completed</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+    <script>
+        document.addEventListener('DOMContentLoaded',async function () {
+            let internId = null; // Replace dynamically if needed
+            
+            const overallScoreElem = document.getElementById('overallScore');
+            const overallScoreProgress = document.getElementById('overallScoreProgress');
+            const tasksCompletedElem = document.getElementById('tasksCompleted');
+            const tasksCompletedProgress = document.getElementById('tasksCompletedProgress');
+            const avgCompletionTimeElem = document.getElementById('avgCompletionTime');
+            const feedbackTableBody = document.getElementById('feedbackTableBody');
+            const ctx = document.getElementById('performanceChart').getContext('2d');
+
+            async function getProfile() {
+                try {
+                    const token = localStorage.getItem("token");
+
+                    const res = await fetch("http://localhost:3006/api/profile", {
+                        method: "GET",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "Authorization": `Bearer ${token}`
+                        }
+                    });
+
+                    if (!res.ok) {
+                        throw new Error(`HTTP error! Status: ${res.status}`);
+                    }
+                    const data = await res.json();
+                    //const intern_id = data.intern_id;
+                    //console.log("intern id" + intern_id)
+                    //console.log("Response data:", data);
+                    document.getElementById("iname").textContent = data.username;
+                    document.getElementById("ifname").textContent = data.full_name;
+                    document.getElementById("profile_img").src = `../Doctors/Mounika Dashboard/${data.profile_image}`;
+                    return data; // return full profile if needed
+                } catch (error) {
+                    console.error("Fetch error:", error);
+                }
+            }
+            const res = await getProfile()
+            //console.log(res)
+            internId = res.intern_id
+            
+            let performanceChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: ['Week 1', 'Week 2', 'Week 3', 'Week 4'],
+                    datasets: [{
+                        label: 'Tasks Completed',
+                        data: [],
+                        borderColor: '#10B981',
+                        backgroundColor: 'transparent',
+                        borderWidth: 3,
+                        fill: false,
+                        tension: 0.4,
+                        pointBackgroundColor: '#10B981',
+                        pointBorderColor: '#10B981',
+                        pointRadius: 4,
+                        pointHoverRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { grid: { display: false }, border: { display: false } },
+                        y: {
+                            display: true,
+                            min: 0,
+                            ticks: { stepSize: 1 }
+                        }
+                    }
+                }
+            });
+
+            async function fetchPerformance() {
+                try {
+                    const response = await fetch(`http://localhost:3006/api/intern/performance?intern_id=${internId}`);
+                    if (!response.ok) throw new Error('Failed to fetch performance data');
+                    const data = await response.json();
+
+                    overallScoreElem.textContent = `${data.score}%`;
+                    overallScoreProgress.style.width = `${data.score}%`;
+
+                    tasksCompletedElem.textContent = data.tasks;
+                    const [completed, total] = data.tasks.split('/').map(Number);
+                    tasksCompletedProgress.style.width = total > 0 ? `calc(${completed} / ${total} * 100%)` : '0%';
+
+                    avgCompletionTimeElem.textContent = data.completionTime;
+
+                    performanceChart.data.datasets[0].data = data.chartData.length === 4 ? data.chartData : [0, 0, 0, 0];
+                    performanceChart.update();
+
+                    feedbackTableBody.innerHTML = '';
+                    data.feedback.forEach(fb => {
+                        const row = document.createElement('tr');
+                        row.innerHTML = `
+                  <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${fb.reviewer}</td>
+                  <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">${fb.project}</td>
+                  <td class="px-6 py-4 whitespace-nowrap">
+                    <div class="flex text-yellow-400">
+                      ${Array.from({ length: 5 }).map((_, i) => i < fb.rating ? '<i class="fas fa-star"></i>' : '<i class="far fa-star"></i>').join('')}
+                    </div>
+                  </td>
+                  <td class="px-6 py-4 text-sm text-gray-600 max-w-sm">${fb.comments}</td>
+                `;
+                        feedbackTableBody.appendChild(row);
+                    });
+                } catch (error) {
+                    console.error('Error loading performance:', error);
+                }
+            }
+            async function fetchPerformanceInsights() {
+                try {
+                    const res = await fetch(`http://localhost:3006/api/intern/performance/insights`);
+                    if (!res.ok) throw new Error('Failed to fetch insights');
+                    const data = await res.json();
+
+                    if (data.topPerformer) {
+                        document.getElementById('topPerformerName').textContent = data.topPerformer.name;
+                        document.getElementById('topPerformerRate').textContent = `(${data.topPerformer.completionRate}%)`;
+                    }
+
+                    if (data.needsSupport) {
+                        document.getElementById('needsSupportName').textContent = data.needsSupport.name;
+                        document.getElementById('needsSupportRate').textContent = `(${data.needsSupport.completionRate}%)`;
+                    }
+                } catch (e) {
+                    console.error('Error loading performance insights:', e);
+                }
+            }
+
+            // Call on page load or when refreshing dashboard
+            fetchPerformanceInsights();
+
+            fetchPerformance();
+        });
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,1746 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Internhub - Interns Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+
+        /* Custom scrollbar for sidebar */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 4px;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+
+        /* Ensure table content doesn't break on small screens */
+        @media (max-width: 640px) {
+            .table-responsive {
+                font-size: 12px;
+            }
+
+            .table-responsive td {
+                padding: 8px 4px !important;
+            }
+
+            .table-responsive th {
+                padding: 8px 4px !important;
+            }
+        }
+
+        /* Additional mobile optimizations */
+        @media (max-width: 480px) {
+            .mobile-compact {
+                padding: 12px !important;
+            }
+
+            .mobile-text {
+                font-size: 14px !important;
+            }
+        }
+
+        .mini-chart {
+            position: relative;
+            height: 40px !important;
+            width: 100% !important;
+        }
+
+        .weekly-chart {
+            position: relative;
+            height: 300px !important;
+            width: 100% !important;
+        }
+
+        /* Search result highlighting */
+        #searchResults {
+            backdrop-filter: blur(8px);
+            background-color: rgba(255, 255, 255, 0.95);
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                transform: scale(1);
+            }
+
+            50% {
+                transform: scale(1.02);
+            }
+        }
+
+        /* Search message animation */
+        #searchMessage {
+            transition: transform 0.3s ease-in-out;
+        }
+
+        /* Highlight ring animation */
+        .ring-2 {
+            transition: all 0.3s ease-in-out;
+        }
+
+        /* Mark highlighting in search results */
+        mark {
+            background-color: #fef3c7;
+            padding: 0.125rem 0.25rem;
+            border-radius: 0.25rem;
+        }
+    </style>
+</head>
+
+<body class="bg-gray-50">
+    <!-- Mobile Menu Overlay -->
+    <div id="mobileMenuOverlay" class="fixed inset-0 bg-black bg-opacity-50 z-40 lg:hidden hidden"></div>
+
+    <!-- Header -->
+    <header class="bg-white border-b border-gray-200 fixed top-0 left-0 right-0 z-30 lg:left-64">
+        <div class="flex items-center justify-between px-3 sm:px-4 py-3">
+            <!-- Left Section -->
+            <div class="flex items-center flex-1 space-x-3">
+                <!-- Mobile Menu Button -->
+                <button id="mobileMenuBtn" class="lg:hidden p-2 rounded-md hover:bg-gray-100">
+                    <i class="fas fa-bars text-gray-600"></i>
+                </button>
+
+                <!-- Logo (visible on mobile) -->
+                <div class="lg:hidden flex items-center">
+                    <div class="w-7 h-7 sm:w-8 sm:h-8 bg-black rounded-lg flex items-center justify-center mr-2">
+                        <span class="text-white font-bold text-xs sm:text-sm">I</span>
+                    </div>
+                    <span class="font-semibold text-gray-900 text-sm sm:text-base">InternHub</span>
+                </div>
+
+                <!-- Global Search Bar (desktop) -->
+                <div class="hidden lg:flex flex-1 max-w-md">
+                    <div class="relative w-full">
+                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                            <i class="fas fa-search text-gray-400 text-sm"></i>
+                        </div>
+                        <input type="text" placeholder="Search tasks, reports, documents..."
+                            class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Section -->
+            <div class="flex items-center space-x-2 sm:space-x-4">
+                <!-- Global Search (mobile) -->
+                <button id="mobileSearchBtn"
+                    class="lg:hidden p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-md">
+                    <i class="fas fa-search text-sm"></i>
+                </button>
+
+                <!-- Notifications -->
+                <div class="relative">
+                    <button id="notificationBtn"
+                        class="relative p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-md">
+                        <i class="fas fa-bell text-sm"></i>
+                        <span class="absolute -top-1 -right-1 w-2 h-2 bg-red-500 rounded-full"></span>
+                    </button>
+
+                    <!-- Notifications Dropdown -->
+                    <div id="notificationDropdown"
+                        class="hidden absolute right-0 mt-2 w-80 bg-white rounded-lg shadow-lg border border-gray-200 z-50">
+                        <div class="p-3 border-b border-gray-200">
+                            <h3 class="text-sm font-semibold text-gray-900">Notifications</h3>
+                        </div>
+                        <div class="max-h-64 overflow-y-auto">
+                            <div class="p-3 hover:bg-gray-50 border-b border-gray-100">
+                                <div class="flex items-start space-x-3">
+                                    <div class="w-2 h-2 bg-blue-500 rounded-full mt-2"></div>
+                                    <div class="flex-1">
+                                        <p class="text-sm text-gray-900">New task assigned: Q3 Report Analysis</p>
+                                        <p class="text-xs text-gray-500 mt-1">2 minutes ago</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="p-3 hover:bg-gray-50 border-b border-gray-100">
+                                <div class="flex items-start space-x-3">
+                                    <div class="w-2 h-2 bg-green-500 rounded-full mt-2"></div>
+                                    <div class="flex-1">
+                                        <p class="text-sm text-gray-900">Feedback received on your report</p>
+                                        <p class="text-xs text-gray-500 mt-1">1 hour ago</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="p-3 hover:bg-gray-50">
+                                <div class="flex items-start space-x-3">
+                                    <div class="w-2 h-2 bg-yellow-500 rounded-full mt-2"></div>
+                                    <div class="flex-1">
+                                        <p class="text-sm text-gray-900">Attendance update required</p>
+                                        <p class="text-xs text-gray-500 mt-1">3 hours ago</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="p-3 border-t border-gray-200 text-center">
+                            <a href="#" class="text-sm text-blue-600 hover:text-blue-800">View all notifications</a>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- User Profile Dropdown -->
+                <div class="relative">
+                    <button id="profileBtn"
+                        class="flex items-center space-x-1 sm:space-x-2 cursor-pointer hover:bg-gray-100 rounded-lg p-1">
+                        <div>
+                            <picture>
+                                <!-- ✅ Tailwind profile image -->
+                                <img id="profile_img" alt="Profile image"
+                                    class="w-10 h-10 rounded-full object-cover border border-gray-300" />
+                            </picture>
+                        </div>
+                        <span id="iname"
+                            class="hidden sm:block text-xs sm:text-sm font-medium text-gray-700">John</span>
+                        <i class="fas fa-chevron-down text-xs text-gray-500"></i>
+                    </button>
+
+
+                    <!-- Profile Dropdown -->
+                    <div id="profileDropdown"
+                        class="hidden absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg border border-gray-200 z-50">
+                        <div class="p-3 border-b border-gray-200">
+                            <p class="text-sm font-semibold text-gray-900" id="ifname">John Doe</p>
+                            <p class="text-xs text-gray-500">Intern</p>
+                        </div>
+                        <div class="py-2">
+                            <a href="#" class="flex items-center px-3 py-2 text-sm text-gray-700 hover:bg-gray-50">
+                                <i class="fas fa-user w-4 text-center mr-3"></i>
+                                View Profile
+                            </a>
+                            <a href="#" class="flex items-center px-3 py-2 text-sm text-gray-700 hover:bg-gray-50">
+                                <i class="fas fa-cog w-4 text-center mr-3"></i>
+                                Settings
+                            </a>
+                            <a href="#" class="flex items-center px-3 py-2 text-sm text-gray-700 hover:bg-gray-50">
+                                <i class="fas fa-life-ring w-4 text-center mr-3"></i>
+                                Help & Support
+                            </a>
+                            <hr class="my-2">
+                            <a href="#" class="flex items-center px-3 py-2 text-sm text-red-600 hover:bg-red-50">
+                                <i class="fas fa-sign-out-alt w-4 text-center mr-3"></i>
+                                Logout
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Mobile Search Overlay -->
+    <div id="searchOverlay" class="hidden fixed inset-0 bg-black bg-opacity-50 z-40 lg:hidden">
+        <div class="bg-white p-4">
+            <div class="flex items-center space-x-3">
+                <button id="closeSearch" class="p-2 text-gray-600">
+                    <i class="fas fa-arrow-left"></i>
+                </button>
+                <div class="flex-1">
+                    <input type="text" placeholder="Search tasks, reports, documents..."
+                        class="w-full px-4 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sidebar -->
+    <aside id="sidebar"
+        class="fixed left-0 top-0 w-64 h-full bg-white border-r border-gray-200 z-50 transform -translate-x-full lg:translate-x-0 transition-transform duration-300">
+        <!-- Logo -->
+        <div class="flex items-center px-6 py-4 border-b border-gray-200">
+            <div class="w-8 h-8 bg-black rounded-lg flex items-center justify-center mr-3">
+                <span class="text-white font-bold text-sm">I</span>
+            </div>
+            <span class="font-semibold text-gray-900 text-lg">InternHub</span>
+        </div>
+
+        <!-- Navigation -->
+        <nav class="flex-1 px-4 py-6 overflow-y-auto custom-scrollbar">
+            <ul class="space-y-2">
+                <li>
+                    <a href="#" class="flex items-center px-3 py-2 text-gray-900 bg-gray-100 rounded-lg font-medium">
+                        <i class="fas fa-th-large w-5 text-center mr-3"></i>
+                        Dashboard
+                    </a>
+                </li>
+                <li>
+                    <a href="Intern-Attendence.html"
+                        class="flex items-center px-3 py-2 text-gray-600 hover:text-gray-900 hover:bg-gray-50 rounded-lg">
+                        <i class="fas fa-calendar-check w-5 text-center mr-3"></i>
+                        My Attendance
+                    </a>
+                </li>
+                <li>
+                    <a href="Intern-Report-page.html"
+                        class="flex items-center px-3 py-2 text-gray-600 hover:text-gray-900 hover:bg-gray-50 rounded-lg">
+                        <i class="fas fa-file-alt w-5 text-center mr-3"></i>
+                        My Reports
+                    </a>
+                </li>
+                <li>
+                    <a href="Intern-Performance.html"
+                        class="flex items-center px-3 py-2 text-gray-600 hover:text-gray-900 hover:bg-gray-50 rounded-lg">
+                        <i class="fas fa-chart-line w-5 text-center mr-3"></i>
+                        My Performance
+                    </a>
+                </li>
+                <li>
+                    <a href="Intern-Document-page.html"
+                        class="flex items-center px-3 py-2 text-gray-600 hover:text-gray-900 hover:bg-gray-50 rounded-lg">
+                        <i class="fas fa-folder w-5 text-center mr-3"></i>
+                        My Documents
+                    </a>
+                </li>
+            </ul>
+
+            <!-- Refer a Friend -->
+            <div class="mt-8 mx-3 p-4 bg-gray-50 rounded-lg">
+                <div class="text-center">
+                    <div class="w-50 h-50 mx-auto mb-3 bg-white rounded-lg flex items-center justify-center">
+                    </div>
+
+                    <!-- Digital Clock Section -->
+                    <div class="mt-4">
+                        <div class="text-xs text-gray-500 mb-1">India Standard Time (IST)</div>
+                        <div id="digitalClock" class="bg-white rounded-lg px-4 py-2 shadow-sm">
+                            <div class="font-mono text-lg font-semibold text-gray-800" id="timeDisplay">
+                                00:00:00
+                            </div>
+                            <div class="text-xs text-gray-500" id="dateDisplay">
+                                Loading...
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </nav>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="lg:ml-64 pt-16 min-h-screen">
+        <div class="p-4 sm:p-6 lg:p-8">
+            <!-- Welcome Message Card (moved out of stats grid) -->
+
+            <div class="bg-white rounded-xl p-6 border border-gray-200 w-full mb-6 text-center">
+                <div class="flex justify-center mb-4">
+                    <div class="w-12 h-12 sm:w-14 sm:h-14 bg-blue-100 rounded-lg flex items-center justify-center">
+                        <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='0.9em' font-size='60'%3E👋%3C/text%3E%3C/svg%3E"
+                            alt="Waving hand" class="w-7 h-7 sm:w-8 sm:h-8">
+                    </div>
+                </div>
+
+                <h3 class="text-xl sm:text-2xl font-bold text-gray-900 mb-2">Welcome Back!</h3>
+                <p class="text-sm sm:text-base text-gray-600 mb-4">Ready to make today productive</p>
+
+                <!-- Quote Section -->
+                <div class="bg-gradient-to-r from-green-50 to-emerald-50 rounded-lg p-4 inline-block max-w-xl">
+                    <div class="flex items-start space-x-2 justify-center">
+                        <i class="fas fa-quote-left text-green-500 text-sm mt-1"></i>
+                        <p id="dailyQuote" class="text-sm text-gray-700 italic leading-relaxed">"Loading inspiration..."
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Stats Cards -->
+            <!-- Combined Section for Attendance, Report Submission, Performance -->
+            <div class="bg-white rounded-xl p-6 border border-gray-200 w-full mb-8">
+                <h2 class="text-lg sm:text-xl font-bold text-gray-900 mb-6">Your Daily Overview</h2>
+
+                <!-- Inner grid for the 3 cards -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+
+                    <!-- Today's Attendance Status -->
+                    <div class="p-4 sm:p-6 border rounded-lg">
+                        <div class="flex items-center justify-between mb-2">
+                            <div
+                                class="w-8 h-8 sm:w-10 sm:h-10 bg-green-100 rounded-lg flex items-center justify-center">
+                                <i class="fas fa-clock text-green-600 text-sm sm:text-base"></i>
+                            </div>
+                            <span id="attendanceStatus" class="text-lg">✅</span>
+                        </div>
+                        <h3 class="text-lg sm:text-xl font-bold text-gray-900 mb-1">Present</h3>
+                        <div class="text-xs sm:text-sm text-gray-600 mb-3">
+                            <div>Check-in: <span id="checkinTime" class="font-medium">09:15 AM</span></div>
+                            <div>Check-out: <span id="checkoutTime" class="font-medium">--:--</span></div>
+                        </div>
+                        <div class="mt-3">
+                            <div class="mini-chart">
+                                <canvas id="attendanceChart"></canvas>
+                            </div>
+                            <div>
+                                <p class="text-xs text-gray-500 mt-1">Monthly: <span id="iattend"></span></p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Report Submission Reminder -->
+                    <!-- Report Submission Reminder -->
+                    <div class="p-4 sm:p-6 border rounded-lg report-section ">
+                        <div class="flex items-center justify-between mb-2">
+                            <div class="w-8 h-8 sm:w-10 sm:h-10 bg-red-100 rounded-lg flex items-center justify-center">
+                                <i class="fas fa-file-alt text-red-600 text-sm sm:text-base"></i>
+                            </div>
+                            <span id="reportBadge" class="bg-red-100 text-red-800 text-xs px-2 py-1 rounded-full">1
+                                Pending</span>
+                        </div>
+                        <h3 class="text-lg sm:text-xl font-bold text-gray-900 mb-1">Weekly Report</h3>
+                        <p class="text-xs sm:text-sm text-gray-600 mb-3">Due: <span id="idue"></span></p>
+
+                        <!-- File Upload Section -->
+                        <div class="mb-3">
+                            <input type="file" id="reportFile" class="hidden" accept=".pdf,.doc,.docx,.txt"
+                                onchange="handleFileSelect(event)">
+                            <div id="fileUploadArea"
+                                class="border-2 border-dashed border-gray-300 rounded-lg p-3 text-center cursor-pointer hover:border-blue-400 transition-colors"
+                                onclick="document.getElementById('reportFile').click()">
+                                <i class="fas fa-cloud-upload-alt text-gray-400 text-lg mb-1"></i>
+                                <p class="text-xs text-gray-600">Click to select report file</p>
+                                <p class="text-xs text-gray-400">PDF, DOC, DOCX, TXT</p>
+                            </div>
+                            <div id="selectedFile" class="hidden mt-2 p-2 bg-blue-50 rounded border">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-xs text-blue-700" id="fileName"></span>
+                                    <button onclick="removeFile()" class="text-red-500 hover:text-red-700">
+                                        <i class="fas fa-times text-xs"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button id="submitReportBtn"
+                            class="w-full bg-red-600 text-white py-2 px-4 rounded-lg text-xs sm:text-sm font-medium hover:bg-red-700 transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed"
+                            onclick="submitReport()" disabled>
+                            Select File to Submit
+                            <i class="fas fa-arrow-right ml-2"></i>
+                        </button>
+                    </div>
+
+                    <!-- Performance Snapshot -->
+                    <div class="p-4 sm:p-6 border rounded-lg">
+                        <div class="flex items-center justify-between mb-4">
+                            <div>
+                                <p class="text-xs sm:text-sm text-gray-600 mb-1">Performance Score</p>
+                                <h3 class="text-xl sm:text-2xl font-bold text-gray-900" id="iperform">87%</h3>
+                                <p class="text-xs text-green-600" id="iperstat">↗ +10% from last week 🎉</p>
+                            </div>
+                            <div
+                                class="w-12 h-12 sm:w-16 sm:h-16 bg-gray-100 rounded-lg flex items-center justify-center">
+                                <i class="fas fa-chart-line text-lg sm:text-2xl text-gray-400"></i>
+                            </div>
+                        </div>
+                        <br> <br>
+                        <div class="space-y-2 mb-3">
+                            <div class="flex items-center justify-between text-xs text-gray-500">
+                                <span>Communication: 90%</span>
+                                <div class="w-12 bg-gray-200 rounded-full h-1">
+                                    <div class="bg-green-500 h-1 rounded-full" style="width: 90%"></div>
+                                </div>
+                            </div>
+                            <div class="flex items-center justify-between text-xs text-gray-500">
+                                <span>Punctuality: 85%</span>
+                                <div class="w-12 bg-gray-200 rounded-full h-1">
+                                    <div class="bg-blue-500 h-1 rounded-full" style="width: 85%"></div>
+                                </div>
+                            </div>
+                            <div class="flex items-center justify-between text-xs text-gray-500">
+                                <span>Tasks: 86%</span>
+                                <div class="w-12 bg-gray-200 rounded-full h-1">
+                                    <div class="bg-purple-500 h-1 rounded-full" style="width: 86%"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Detailed Sections -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+                <!-- Task Management -->
+                <div class="bg-white rounded-xl p-6 border border-gray-200 task-management ">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-lg font-bold text-gray-900">Task Management</h2>
+                        <button class="text-blue-600 hover:text-blue-800 text-sm" onclick="addTask()">
+                            <i class="fas fa-plus mr-1"></i>Add Task
+                        </button>
+                    </div>
+                    <div id="taskList" class="space-y-3 max-h-80 overflow-y-auto custom-scrollbar">
+                        <!-- Tasks will be populated by JavaScript -->
+                    </div>
+                </div>
+
+                <!-- Attendance Overview -->
+                <div class="bg-white rounded-xl p-6 border border-gray-200 attendance-section ">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-lg font-bold text-gray-900">Attendance Overview</h2>
+                        <button id="checkoutToggle" class="text-green-600 hover:text-green-800 text-sm"
+                            onclick="toggleCheckout()">
+                            <i class="fas fa-sign-out-alt mr-1"></i><span id="checkoutBtn">Check Out</span>
+                        </button>
+                    </div>
+                    <div class="mb-4">
+                        <div class="weekly-chart">
+                            <canvas id="weeklyAttendanceChart" class="w-80 h-80"></canvas>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-3 gap-4 text-center">
+                        <div>
+                            <div class="text-2xl font-bold text-green-600" id="ipresent">22</div>
+                            <div class="text-xs text-gray-500">Present</div>
+                        </div>
+                        <div>
+                            <div class="text-2xl font-bold text-red-600" id="iabsent">2</div>
+                            <div class="text-xs text-gray-500">Absent</div>
+                        </div>
+                        <div>
+                            <div class="text-2xl font-bold text-blue-600" id="ileave">1</div>
+                            <div class="text-xs text-gray-500">Leave</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tasks Table -->
+            <div class="bg-white rounded-xl border border-gray-200 mb-8">
+                <div class="p-6 border-b border-gray-200">
+                    <h2 class="text-lg font-bold text-gray-900">All Tasks</h2>
+                </div>
+                <div class="overflow-x-auto table-responsive">
+                    <table class="w-full">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th
+                                    class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                    Serial No</th>
+                                <th
+                                    class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                    Task</th>
+                                <th
+                                    class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                    Task Description</th>
+                                <th
+                                    class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                    Priority</th>
+                                <th
+                                    class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                    Progress</th>
+                                <th
+                                    class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                    Collaboration</th>
+                                <th
+                                    class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                    Assigned/Due Date</th>
+                                <th
+                                    class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                    Status</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-gray-200" id="AlltaskTableBody">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        let intern_id;
+
+        // Separate async function to fetch profile
+        async function getProfile() {
+            try {
+                const token = localStorage.getItem("token");
+
+                const res = await fetch("http://localhost:3006/api/profile", {
+                    method: "GET",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Authorization": `Bearer ${token}`
+                    }
+                });
+
+                if (!res.ok) {
+                    throw new Error(`HTTP error! Status: ${res.status}`);
+                }
+
+
+
+                const data = await res.json();
+                const intern_id = data.intern_id;
+                console.log("intern id" + intern_id)
+                console.log("Response data:", data);
+                document.getElementById("iname").textContent = data.username;
+                document.getElementById("ifname").textContent = data.full_name;
+                document.getElementById("profile_img").src = `../Doctors/Mounika Dashboard/${data.profile_image}`;
+                return data; // return full profile if needed
+            } catch (error) {
+                console.error("Fetch error:", error);
+            }
+        }
+
+        async function getStats(intern_id) {
+            try {
+                if (!intern_id) throw new Error("intern_id is required");
+
+                const res = await fetch(`http://localhost:3006/api/insterdashboard-stats?intern_id=${intern_id}`, {
+                    method: "GET",
+                    headers: {
+                        "Content-Type": "application/json"
+                    }
+                });
+
+                if (!res.ok) throw new Error(`Network response was not ok, status: ${res.status}`);
+
+                const data = await res.json();
+                console.log("Dashboard Stats:", data);
+                const attendance = data.attendance_summary;
+                const checinout = data.checkinout;
+                const performance = data.performance_summary
+                document.getElementById("iperform").textContent = performance.performance_score
+                document.getElementById("checkinTime").textContent = checinout.check_in;
+                //console.log(document.getElementById("checkinTime").textContent)
+                document.getElementById("iattend").textContent = performance.monthly_performance_score;
+                if (checinout.check_out) {
+                    document.getElementById("checkoutTime").textContent = checinout.check_out;
+                }
+                document.getElementById("ipresent").textContent = attendance.total_present;
+                document.getElementById("ileave").textContent = attendance.total_leave;
+                document.getElementById("iabsent").textContent = attendance.total_absent;
+
+                return data;
+
+            } catch (e) {
+                console.error("Error at getStats:", e);
+            }
+        }
+
+
+
+
+
+
+        // Global variables
+        let tasks = [
+
+        ];
+
+        let isCheckedOut = false;
+
+        // Initialize dashboard
+        function initializeDashboard() {
+            try {
+                renderTasks();
+                updateTaskCount();
+
+            } catch (error) {
+                console.error('Error initializing dashboard:', error);
+            }
+        }
+
+        // Update task count
+        function updateTaskCount() {
+            const taskCount = document.getElementById('taskCount');
+            if (taskCount) {
+                taskCount.textContent = tasks.length;
+            }
+        }
+
+        // Render tasks
+        function renderTasks() {
+            const taskList = document.getElementById('taskList');
+            if (!taskList) return;
+
+            taskList.innerHTML = '';
+
+            if (tasks.length === 0) {
+                taskList.innerHTML = '<p class="text-gray-500 text-center py-4">No tasks available</p>';
+                return;
+            }
+
+            tasks.forEach(task => {
+                const taskElement = document.createElement('div');
+                taskElement.className = `p-3 border rounded-lg ${getTaskBorderColor(task.status)}`;
+                taskElement.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <div class="flex-1">
+                            <div class="flex items-center gap-2 mb-1">
+                                <h4 class="font-medium text-gray-900 text-sm">${escapeHtml(task.title)}</h4>
+                                <span class="px-2 py-1 text-xs rounded-full ${getStatusColor(task.status)}">${task.status.replace('-', ' ').toUpperCase()}</span>
+                            </div>
+                            <p class="text-xs text-gray-500">Due: ${formatDate(task.dueDate)}</p>
+                        </div>
+                        <div class="flex items-center gap-2 ml-2">
+                            <span class="w-3 h-3 rounded-full ${getStatusDotColor(task.status)}" title="${task.status.replace('-', ' ')} status"></span>
+                            <button onclick="updateTaskStatus(${task.id})" class="text-blue-600 hover:text-blue-800" title="Update status">
+                                <i class="fas fa-edit text-sm"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+                taskList.appendChild(taskElement);
+            });
+        }
+
+        // Escape HTML to prevent XSS
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // Get task border color based on status
+        function getTaskBorderColor(status) {
+            switch (status) {
+                case 'completed': return 'border-green-200 bg-green-50';
+                case 'in-progress': return 'border-blue-200 bg-blue-50';
+                case 'overdue': return 'border-red-200 bg-red-50';
+                default: return 'border-gray-200';
+            }
+        }
+        async function loadAllTasks(intern_id) {
+            try {
+                const response = await fetch(`http://localhost:3006/api/tasks/all?intern_id=${intern_id}`, {
+                    method: "GET",
+                    headers: {
+                        "Content-Type": "application/json"
+                    }
+                });
+
+                if (!response.ok) throw new Error(`Server error: ${response.status}`);
+                const data = await response.json();
+                if (!data || !Array.isArray(data)) return;
+
+                const today = new Date();
+                let nearestTask = null;
+                let minDiff = Infinity;
+
+                data.forEach(task => {
+                    const dueDate = new Date(task.assignedDueDate);
+                    const diff = dueDate - today;
+
+                    if (diff >= 0 && diff < minDiff) { // future tasks only
+                        minDiff = diff;
+                        nearestTask = task;
+                    }
+                });
+
+                // Update nearest date in the HTML
+                const nearestDateElement = document.getElementById("idue");
+                if (nearestTask) {
+                    nearestDateElement.textContent = nearestTask.assignedDueDate;
+                } else {
+                    nearestDateElement.textContent = "--"; // no upcoming tasks
+                }
+
+                // Optional: sort tasks by due date
+                data.sort((a, b) => new Date(a.assignedDueDate) - new Date(b.assignedDueDate));
+
+                const tbody = document.querySelector("#AlltaskTableBody");
+                tbody.innerHTML = "";
+
+                data.forEach(task => {
+                    const tr = document.createElement("tr");
+                    const isNearest = nearestTask && task.assignedDueDate === nearestTask.assignedDueDate;
+
+                    tr.innerHTML = `
+                <td>${task.serialNo}</td>
+                <td>${task.task}</td>
+                <td>${task.description}</td>
+                <td>${task.priority}</td>
+                <td>${task.progress}%</td>
+                <td>${task.collaboration}</td>
+                <td>${task.assignedDueDate}</td>
+                <td>
+                    <span class="px-2 py-1 rounded
+                    ${task.status === 'completed' ? 'bg-green-200 text-green-800'
+                            : isNearest ? 'bg-red-200 text-red-800' : 'bg-yellow-200 text-yellow-800'}">
+                        ${task.status}
+                    </span>
+                </td>
+            `;
+                    tbody.appendChild(tr);
+                });
+
+            } catch (err) {
+                console.error("Error loading tasks:", err);
+                alert("Failed to load tasks. Please try again.");
+            }
+        }
+
+        // Get status color
+        function getStatusColor(status) {
+            switch (status) {
+                case 'completed': return 'bg-green-100 text-green-800';
+                case 'in-progress': return 'bg-blue-100 text-blue-800';
+                case 'overdue': return 'bg-red-100 text-red-800';
+                default: return 'bg-gray-100 text-gray-800';
+            }
+        }
+
+        // Get priority color
+        function getPriorityColor(priority) {
+            switch (priority) {
+                case 'high': return 'bg-red-500';
+                case 'medium': return 'bg-yellow-500';
+                case 'low': return 'bg-green-500';
+                default: return 'bg-gray-500';
+            }
+        }
+
+        // Get status dot color
+        function getStatusDotColor(status) {
+            switch (status) {
+                case 'overdue': return 'bg-red-500';
+                case 'pending': return 'bg-yellow-500';
+                case 'in-progress': return 'bg-blue-500';
+                case 'completed': return 'bg-green-500';
+                default: return 'bg-gray-500';
+            }
+        }
+
+        // Format date
+        function formatDate(dateString) {
+            try {
+                const date = new Date(dateString);
+                return date.toLocaleDateString('en-US', {
+                    month: 'short',
+                    day: 'numeric'
+                });
+            } catch (error) {
+                return 'Invalid Date';
+            }
+        }
+
+        // Create attendance mini chart with fixed dimensions
+        //let attendanceChart; // keep global
+
+        let attendanceChart = null;
+        let weeklyChart = null;
+
+
+        async function createAttendanceChart(intern_id) {
+            const canvas = document.getElementById('attendanceChart');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+
+            if (attendanceChart) attendanceChart.destroy();
+
+            try {
+                const res = await fetch(`http://localhost:3006/api/attendance/monthly?intern_id=${intern_id}`);
+                const json = await res.json();
+                console.log("Monthly:", json);
+
+                attendanceChart = new Chart(ctx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Present', 'Leave', 'Absent'],
+                        datasets: [{
+                            data: [json.present, json.leave, json.absent],
+                            backgroundColor: ['#10B981', '#3B82F6', '#EF4444'], // green, blue, red
+                            borderWidth: 1
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '75%',
+                        plugins: {
+                            legend: {
+                                position: 'bottom',
+                                labels: { font: { size: 12 } }
+                            }
+                        }
+                    }
+                });
+
+            } catch (err) {
+                console.error("Error fetching monthly attendance:", err);
+            }
+        }
+
+        async function createWeeklyAttendanceChart(intern_id) {
+            const canvas = document.getElementById('weeklyAttendanceChart');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+
+            if (weeklyChart) weeklyChart.destroy();
+
+            try {
+                const res = await fetch(`http://localhost:3006/api/attendance/weekly?intern_id=${intern_id}`);
+                const json = await res.json();
+                console.log("Weekly:", json);
+
+                weeklyChart = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: json.labels,
+                        datasets: [{
+                            label: 'Hours Worked',
+                            data: json.data,
+                            backgroundColor: json.labels.map(() => '#10B981'),
+                            borderRadius: 4,
+                            borderSkipped: false
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                max: 10,
+                                ticks: { stepSize: 2, font: { size: 10 } },
+                                grid: { color: '#f3f4f6' }
+                            },
+                            x: {
+                                ticks: { font: { size: 10 } },
+                                grid: { display: false }
+                            }
+                        }
+                    }
+                });
+
+            } catch (err) {
+                console.error("Error fetching weekly attendance:", err);
+            }
+        }
+
+
+
+
+
+        // Search functionality variables
+        let searchData = [];
+        let isSearchActive = false;
+
+        // Initialize search data with all searchable content
+        function initializeSearchData() {
+            searchData = [
+                // Dashboard sections
+                { type: 'section', title: 'Dashboard Overview', element: 'main', keywords: ['overview', 'dashboard', 'main'] },
+                { type: 'section', title: 'Task Management', element: '.task-management', keywords: ['tasks', 'todo', 'assignments'] },
+                { type: 'section', title: 'Attendance Overview', element: '.attendance-section', keywords: ['attendance', 'checkin', 'checkout', 'present'] },
+                { type: 'section', title: 'Performance', element: '.performance-section', keywords: ['performance', 'score', 'metrics'] },
+                { type: 'section', title: 'Reports', element: '.report-section', keywords: ['reports', 'submission', 'weekly'] },
+
+                // Navigation items
+                { type: 'navigation', title: 'My Attendance', element: 'nav a[href="#"]', keywords: ['attendance', 'checkin', 'present'] },
+                { type: 'navigation', title: 'My Reports', element: 'nav a[href="#"]', keywords: ['reports', 'documents', 'submission'] },
+                { type: 'navigation', title: 'My Performance', element: 'nav a[href="#"]', keywords: ['performance', 'analytics', 'metrics'] },
+                { type: 'navigation', title: 'My Documents', element: 'nav a[href="#"]', keywords: ['documents', 'files', 'storage'] },
+
+                // Tasks
+                ...tasks.map(task => ({
+                    type: 'task',
+                    title: task.title,
+                    element: `task-${task.id}`,
+                    keywords: [task.title.toLowerCase(), task.status, task.priority, 'task']
+                })),
+
+                // Features
+                { type: 'feature', title: 'Submit Report', element: '#submitReportBtn', keywords: ['submit', 'report', 'upload', 'file'] },
+                { type: 'feature', title: 'Check Out', element: '#checkoutToggle', keywords: ['checkout', 'leave', 'exit'] },
+                { type: 'feature', title: 'Add Task', element: '.add-task-btn', keywords: ['add', 'create', 'new', 'task'] },
+                { type: 'feature', title: 'Digital Clock', element: '#digitalClock', keywords: ['time', 'clock', 'date'] },
+                { type: 'feature', title: 'Notifications', element: '#notificationBtn', keywords: ['notifications', 'alerts', 'messages'] }
+            ];
+        }
+        // Perform search
+        function performSearch(query) {
+            if (!query || query.trim().length < 2) {
+                clearSearchResults();
+                return;
+            }
+
+            query = query.toLowerCase().trim();
+            const results = searchData.filter(item => {
+                return item.title.toLowerCase().includes(query) ||
+                    item.keywords.some(keyword => keyword.includes(query));
+            });
+
+            displaySearchResults(results, query);
+        }
+
+        // Display search results
+        function displaySearchResults(results, query) {
+            let searchResultsContainer = document.getElementById('searchResults');
+
+            // Create search results container if it doesn't exist
+            if (!searchResultsContainer) {
+                searchResultsContainer = document.createElement('div');
+                searchResultsContainer.id = 'searchResults';
+                searchResultsContainer.className = 'fixed top-16 left-0 right-0 bg-white shadow-lg border-b z-40 max-h-96 overflow-y-auto lg:left-64';
+                document.body.appendChild(searchResultsContainer);
+            }
+
+            if (results.length === 0) {
+                searchResultsContainer.innerHTML = `
+            <div class="p-6 text-center">
+                <i class="fas fa-search text-gray-400 text-2xl mb-2"></i>
+                <p class="text-gray-600">No results found for "${query}"</p>
+                <p class="text-sm text-gray-400 mt-1">Try searching for tasks, reports, attendance, or performance</p>
+            </div>
+        `;
+            } else {
+                searchResultsContainer.innerHTML = `
+            <div class="p-4">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="font-semibold text-gray-900">Search Results (${results.length})</h3>
+                    <button onclick="clearSearchResults()" class="text-gray-500 hover:text-gray-700">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <div class="space-y-2">
+                    ${results.map(result => `
+                        <div class="p-3 bg-gray-50 rounded-lg hover:bg-gray-100 cursor-pointer transition-colors" 
+                             onclick="navigateToResult('${result.type}', '${result.element}', '${result.title}')">
+                            <div class="flex items-center space-x-3">
+                                <div class="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center">
+                                    <i class="fas ${getSearchIcon(result.type)} text-blue-600 text-sm"></i>
+                                </div>
+                                <div class="flex-1">
+                                    <h4 class="font-medium text-gray-900">${highlightQuery(result.title, query)}</h4>
+                                    <p class="text-xs text-gray-500 capitalize">${result.type}</p>
+                                </div>
+                                <i class="fas fa-arrow-right text-gray-400 text-sm"></i>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            </div>
+        `;
+            }
+
+            searchResultsContainer.classList.remove('hidden');
+            isSearchActive = true;
+        }
+
+        // Get icon for search result type
+        function getSearchIcon(type) {
+            switch (type) {
+                case 'task': return 'fa-tasks';
+                case 'section': return 'fa-th-large';
+                case 'navigation': return 'fa-compass';
+                case 'feature': return 'fa-cog';
+                default: return 'fa-circle';
+            }
+        }
+
+        // Highlight search query in results
+        function highlightQuery(text, query) {
+            const regex = new RegExp(`(${query})`, 'gi');
+            return text.replace(regex, '<mark class="bg-yellow-200 px-1 rounded">$1</mark>');
+        }
+
+        // Navigate to search result
+        function navigateToResult(type, element, title) {
+            clearSearchResults();
+
+            // Clear any search inputs
+            const searchInputs = document.querySelectorAll('input[type="text"]');
+            searchInputs.forEach(input => {
+                if (input.placeholder.includes('Search')) {
+                    input.value = '';
+                }
+            });
+
+            // Handle different result types
+            switch (type) {
+                case 'task':
+                    scrollToElement('.task-management');
+                    highlightElement('.task-management');
+                    break;
+                case 'feature':
+                    const featureElement = document.querySelector(element);
+                    if (featureElement) {
+                        scrollToElement(element);
+                        highlightElement(element);
+                        // Add a subtle flash effect
+                        featureElement.style.animation = 'pulse 2s';
+                        setTimeout(() => {
+                            featureElement.style.animation = '';
+                        }, 2000);
+                    }
+                    break;
+                case 'section':
+                    if (title.includes('Task')) {
+                        scrollToElement('.task-management');
+                        highlightElement('.task-management');
+                    } else if (title.includes('Attendance')) {
+                        scrollToElement('.attendance-section');
+                        highlightElement('.attendance-section');
+                    } else if (title.includes('Performance')) {
+                        scrollToElement('.performance-section');
+                        highlightElement('.performance-section');
+                    } else if (title.includes('Report')) {
+                        scrollToElement('.report-section');
+                        highlightElement('.report-section');
+                    }
+                    break;
+                case 'navigation':
+                    // Highlight the navigation item
+                    const navLinks = document.querySelectorAll('nav a');
+                    navLinks.forEach(link => {
+                        if (link.textContent.trim().includes(title.replace('My ', ''))) {
+                            highlightElement(link);
+                        }
+                    });
+                    break;
+            }
+
+            // Show success message
+            showSearchMessage(`Navigated to: ${title}`);
+        }
+
+        // Scroll to element
+        function scrollToElement(selector) {
+            const element = document.querySelector(selector);
+            if (element) {
+                element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        }
+
+        // Highlight element temporarily
+        function highlightElement(selector) {
+            const element = typeof selector === 'string' ? document.querySelector(selector) : selector;
+            if (element) {
+                element.classList.add('ring-2', 'ring-blue-500', 'ring-opacity-50');
+                setTimeout(() => {
+                    element.classList.remove('ring-2', 'ring-blue-500', 'ring-opacity-50');
+                }, 3000);
+            }
+        }
+
+        // Clear search results
+        function clearSearchResults() {
+            const searchResultsContainer = document.getElementById('searchResults');
+            if (searchResultsContainer) {
+                searchResultsContainer.classList.add('hidden');
+            }
+            isSearchActive = false;
+        }
+
+        // Show search message
+        function showSearchMessage(message) {
+            // Create or update search message
+            let messageEl = document.getElementById('searchMessage');
+            if (!messageEl) {
+                messageEl = document.createElement('div');
+                messageEl.id = 'searchMessage';
+                messageEl.className = 'fixed top-20 right-4 bg-blue-600 text-white px-4 py-2 rounded-lg shadow-lg z-50 transform translate-x-full transition-transform';
+                document.body.appendChild(messageEl);
+            }
+
+            messageEl.textContent = message;
+            messageEl.classList.remove('translate-x-full');
+
+            setTimeout(() => {
+                messageEl.classList.add('translate-x-full');
+            }, 3000);
+        }
+
+        //get task
+        async function gettask() {
+            if (!intern_id) return alert("Intern ID is not set");
+
+            try {
+                const res = await fetch(`http://localhost:3006/api/gettasks/${intern_id}`, {
+                    method: 'GET',
+                    headers: { 'Content-Type': 'application/json' }
+                });
+
+                if (!res.ok) throw new Error(`Server error: ${res.status}`);
+
+                const data = await res.json();
+
+                // Clear previous tasks
+                console.log(data)
+
+                // Transform backend tasks to required format and push to taskList
+                if (Array.isArray(data.tasks)) {
+                    data.tasks.forEach((task) => {
+                        tasks.push({
+                            id: task.id,
+                            title: task.title,
+                            dueDate: task.due_date,
+                            status: task.status,
+                            priority: task.priority
+                        });
+                    });
+                }
+
+                // Render tasks in UI
+                renderTasks();
+                return data;
+            } catch (err) {
+                console.error("Error fetching tasks:", err);
+                alert("Failed to fetch tasks");
+            }
+        }
+        // Add new task
+        async function addTask() {
+            console.log("Intern ID:", intern_id);
+
+            const title = prompt('Enter task title:')?.trim();
+            if (!title) return alert("Task title is required");
+
+            const des = prompt("Enter the Description")?.trim() || "";
+            const dat = prompt("Enter the Due date (yyyy-mm-dd)")?.trim();
+            const priority = prompt("Enter the task priority (Easy/Medium/Hard)")?.trim() || "Medium";
+
+            // Validate due date format
+            const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
+            if (!dat || !dateRegex.test(dat)) return alert("Invalid date format! Use yyyy-mm-dd");
+
+            console.log("Adding task...");
+
+            // Format today's date for assigned_date
+            const today = new Date().toISOString().split("T")[0]; // YYYY-MM-DD
+
+            // Push to local tasks array
+            const newTask = {
+                title,
+                dueDate: dat,
+                status: 'pending',
+                priority
+            };
+            tasks.push(newTask);
+
+            const taskData = {
+                intern_id: intern_id,
+                task_title: title,
+                task_description: des,
+                priority: priority,
+                status: 'pending',
+                assigned_date: today,
+                due_date: dat
+            };
+
+            try {
+                const res = await fetch('http://localhost:3006/api/addtask', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(taskData)
+                });
+
+                if (!res.ok) throw new Error(`Server error: ${res.status}`);
+
+                const data = await res.json();
+                console.log("Response from server:", data);
+
+                alert(data.message || "Task added successfully");
+            } catch (err) {
+                console.error("Error while adding task:", err);
+                alert("Failed to add task. Please try again.");
+            }
+
+            loadAllTasks(intern_id);
+            renderTasks();
+            updateTaskCount();
+        }
+
+
+        // Update task status
+        async function updateTaskStatus(taskId) {
+            const task = tasks.find(t => t.id === taskId);
+            if (!task) return;
+
+            const statuses = ['pending', 'in-progress', 'completed'];
+            const currentIndex = statuses.indexOf(task.status);
+            const nextIndex = (currentIndex + 1) % statuses.length;
+            const newStatus = statuses[nextIndex];
+
+            try {
+                const res = await fetch(`http://localhost:3006/api/changetask/${taskId}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ status: newStatus })
+                });
+
+                if (!res.ok) throw new Error(`Server error: ${res.status}`);
+                const data = await res.json();
+                console.log(data.message);
+
+                // Update local array and re-render
+                task.status = newStatus;
+                renderTasks();
+                loadAllTasks(intern_id)
+            } catch (err) {
+                console.error("Error updating task status:", err);
+                alert("Failed to update task status");
+            }
+        }
+
+
+        // Toggle checkout
+        function toggleCheckout(intern_id) {
+            const checkoutBtn = document.getElementById('checkoutBtn');
+            const checkoutTime = document.getElementById('checkoutTime');
+            const checkoutToggle = document.getElementById('checkoutToggle');
+
+            if (!isCheckedOut && checkoutBtn && checkoutTime && checkoutToggle) {
+                const now = new Date();
+                checkoutTime.textContent = now.toLocaleTimeString('en-US', {
+                    hour12: true,
+                    hour: '2-digit',
+                    minute: '2-digit'
+                });
+                checkoutBtn.textContent = 'Checked Out';
+                checkoutToggle.classList.remove('text-green-600', 'hover:text-green-800');
+                checkoutToggle.classList.add('text-red-600', 'hover:text-red-800');
+                isCheckedOut = true;
+
+                const checkoutData = { intern_id, check_out: checkoutTime.textContent };
+                fetch('http://localhost:3006/api/checkout', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(checkoutData)
+                });
+                // Show success message
+                alert('You have been checked out successfully!');
+            }
+        }
+
+        // Submit report
+        async function submitReport() {
+    if (!selectedFile) {
+        alert('Please select a file to submit');
+        return;
+    }
+
+    const reportTitle = prompt('Enter report title:')?.trim();
+    const reportDes = prompt("Enter report description")?.trim();
+    if (!reportTitle) return alert('Report title is required');
+
+    const formData = new FormData();
+    formData.append('reportFile', selectedFile);
+    formData.append('intern_id', intern_id);
+    formData.append('report_title', reportTitle);
+    formData.append('report_description', reportDes);
+
+    const submitBtn = document.getElementById('submitReportBtn');
+    submitBtn.innerHTML = 'Uploading... <i class="fas fa-spinner fa-spin ml-2"></i>';
+    submitBtn.disabled = true;
+
+    try {
+        // 1️⃣ Submit the report
+        const res = await fetch('http://localhost:3006/api/submitreport', {
+            method: 'POST',
+            body: formData
+        });
+
+        if (!res.ok) throw new Error(`Server error: ${res.status}`);
+        const data = await res.json();
+
+        console.log(data.message);
+
+        // 2️⃣ Update UI
+        const reportBadge = document.getElementById('reportBadge');
+        reportBadge.textContent = '0 Pending';
+        reportBadge.classList.remove('bg-red-100', 'text-red-800');
+        reportBadge.classList.add('bg-green-100', 'text-green-800');
+
+        submitBtn.innerHTML = 'Report Submitted ✓';
+        submitBtn.classList.remove('bg-red-600', 'hover:bg-red-700');
+        submitBtn.classList.add('bg-green-600', 'hover:bg-green-700');
+
+        // 3️⃣ Update task status if title matches
+        if (Array.isArray(tasks)) {
+            for (let task of tasks) {
+                if (task.title === reportTitle) {
+                    const updateRes = await fetch(`http://localhost:3006/api/changetask/${task.id}`, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ status: "completed" })
+                    });
+
+                    if (!updateRes.ok) {
+                        console.error(`Failed to update task ${task.id}`);
+                        continue;
+                    }
+
+                    const updateData = await updateRes.json();
+                    console.log(`Task ${task.id} status updated:`, updateData.message);
+
+                    // Update local array for immediate UI update
+                    task.status = "completed";
+                }
+            }
+        }
+
+        alert(`Report "${reportTitle}" submitted successfully!`);
+
+        selectedFile = null;
+        document.getElementById('reportFile').value = '';
+        document.getElementById('selectedFile').classList.add('hidden');
+
+        // Refresh tasks
+        loadAllTasks(intern_id);
+        gettask();
+
+    } catch (err) {
+        console.error('Error submitting report:', err);
+        alert('Failed to submit report');
+        submitBtn.innerHTML = 'Submit Report';
+        submitBtn.disabled = false;
+    }
+}
+
+
+
+        // Submit report from reminder
+        function submitReportFromReminder() {
+            alert('Redirecting to report submission form...');
+            // Also update the main report button
+            submitReport();
+        }
+
+        // Mark notification as read
+        function markAsRead(element) {
+            if (element.getAttribute('data-unread') === 'true') {
+                element.classList.remove('bg-blue-50', 'border-blue-100', 'hover:bg-blue-100');
+                element.classList.add('bg-white', 'border-gray-200', 'hover:bg-gray-50');
+                element.setAttribute('data-unread', 'false');
+
+                const dot = element.querySelector('.notification-dot');
+                if (dot) dot.remove();
+
+                const text = element.querySelector('.text-gray-900');
+                if (text) {
+                    text.classList.remove('text-gray-900');
+                    text.classList.add('text-gray-700');
+                }
+            }
+        }
+
+        // Initialize dashboard when page loads
+        // File handling variables
+        let selectedFile = null;
+
+        // Handle file selection
+        function handleFileSelect(event) {
+            const file = event.target.files[0];
+            if (file) {
+                selectedFile = file;
+
+                // Show selected file
+                const selectedFileDiv = document.getElementById('selectedFile');
+                const fileNameSpan = document.getElementById('fileName');
+                const submitBtn = document.getElementById('submitReportBtn');
+                const fileUploadArea = document.getElementById('fileUploadArea');
+
+                fileNameSpan.textContent = file.name;
+                selectedFileDiv.classList.remove('hidden');
+                fileUploadArea.classList.add('border-green-400', 'bg-green-50');
+                fileUploadArea.innerHTML = `
+            <i class="fas fa-check-circle text-green-600 text-lg mb-1"></i>
+            <p class="text-xs text-green-600">File selected successfully</p>
+        `;
+
+                // Enable submit button
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = 'Submit Report Now <i class="fas fa-arrow-right ml-2"></i>';
+                submitBtn.classList.remove('bg-gray-400');
+                submitBtn.classList.add('bg-red-600', 'hover:bg-red-700');
+            }
+        }
+
+        // Remove selected file
+        function removeFile() {
+            selectedFile = null;
+
+            const selectedFileDiv = document.getElementById('selectedFile');
+            const submitBtn = document.getElementById('submitReportBtn');
+            const fileUploadArea = document.getElementById('fileUploadArea');
+            const fileInput = document.getElementById('reportFile');
+
+            selectedFileDiv.classList.add('hidden');
+            fileInput.value = '';
+
+            // Reset upload area
+            fileUploadArea.classList.remove('border-green-400', 'bg-green-50');
+            fileUploadArea.innerHTML = `
+        <i class="fas fa-cloud-upload-alt text-gray-400 text-lg mb-1"></i>
+        <p class="text-xs text-gray-600">Click to select report file</p>
+        <p class="text-xs text-gray-400">PDF, DOC, DOCX, TXT</p>
+    `;
+
+            // Disable submit button
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = 'Select File to Submit <i class="fas fa-arrow-right ml-2"></i>';
+            submitBtn.classList.remove('bg-red-600', 'hover:bg-red-700');
+            submitBtn.classList.add('bg-gray-400');
+        }
+        document.addEventListener('DOMContentLoaded', function () {
+            // Wait a bit for Chart.js to be fully loaded
+            setTimeout(initializeDashboard, 100);
+
+            // Mobile menu functionality
+            const mobileMenuBtn = document.getElementById('mobileMenuBtn');
+            const sidebar = document.getElementById('sidebar');
+            const mobileMenuOverlay = document.getElementById('mobileMenuOverlay');
+            const mobileSearchBtn = document.getElementById('mobileSearchBtn');
+            const searchOverlay = document.getElementById('searchOverlay');
+            const closeSearch = document.getElementById('closeSearch');
+            const notificationBtn = document.getElementById('notificationBtn');
+            const notificationDropdown = document.getElementById('notificationDropdown');
+            const profileBtn = document.getElementById('profileBtn');
+            const profileDropdown = document.getElementById('profileDropdown');
+
+            function toggleMobileMenu() {
+                sidebar.classList.toggle('-translate-x-full');
+                mobileMenuOverlay.classList.toggle('hidden');
+            }
+
+            if (mobileMenuBtn && sidebar && mobileMenuOverlay) {
+                mobileMenuBtn.addEventListener('click', toggleMobileMenu);
+                mobileMenuOverlay.addEventListener('click', toggleMobileMenu);
+            }
+
+            // Close mobile menu when clicking sidebar links on mobile
+            const sidebarLinks = sidebar.querySelectorAll('a');
+            sidebarLinks.forEach(link => {
+                link.addEventListener('click', () => {
+                    if (window.innerWidth < 1024) {
+                        toggleMobileMenu();
+                    }
+                });
+            });
+
+            // Close mobile menu on window resize
+            window.addEventListener('resize', () => {
+                if (window.innerWidth >= 1024) {
+                    sidebar.classList.remove('-translate-x-full');
+                    mobileMenuOverlay.classList.add('hidden');
+                }
+            });
+
+            // Mobile search functionality
+            if (mobileSearchBtn && searchOverlay) {
+                mobileSearchBtn.addEventListener('click', function () {
+                    searchOverlay.classList.remove('hidden');
+                });
+            }
+
+            if (closeSearch && searchOverlay) {
+                closeSearch.addEventListener('click', function () {
+                    searchOverlay.classList.add('hidden');
+                });
+            }
+
+            // Toggle notifications dropdown
+            if (notificationBtn && notificationDropdown) {
+                notificationBtn.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    notificationDropdown.classList.toggle('hidden');
+                    profileDropdown.classList.add('hidden'); // Close profile dropdown
+                });
+            }
+
+            // Toggle profile dropdown
+            if (profileBtn && profileDropdown) {
+                profileBtn.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    profileDropdown.classList.toggle('hidden');
+                    notificationDropdown.classList.add('hidden'); // Close notification dropdown
+                });
+            }
+
+            // Close dropdowns when clicking outside
+            document.addEventListener('click', function (event) {
+                if (notificationBtn && notificationDropdown &&
+                    !notificationBtn.contains(event.target) && !notificationDropdown.contains(event.target)) {
+                    notificationDropdown.classList.add('hidden');
+                }
+
+                if (profileBtn && profileDropdown &&
+                    !profileBtn.contains(event.target) && !profileDropdown.contains(event.target)) {
+                    profileDropdown.classList.add('hidden');
+                }
+            });
+        });
+
+        // ADD THIS ENTIRE BLOCK HERE ↓
+        // Initialize search functionality
+        initializeSearchData();
+
+        // Desktop search functionality
+        const desktopSearchInput = document.querySelector('.lg\\:flex input[type="text"]');
+        if (desktopSearchInput) {
+            let searchTimeout;
+            desktopSearchInput.addEventListener('input', function (e) {
+                clearTimeout(searchTimeout);
+                searchTimeout = setTimeout(() => {
+                    performSearch(e.target.value);
+                }, 300); // Debounce search
+            });
+
+            desktopSearchInput.addEventListener('focus', function () {
+                if (this.value.trim()) {
+                    performSearch(this.value);
+                }
+            });
+        }
+
+        // Mobile search functionality
+        const mobileSearchInput = document.querySelector('#searchOverlay input[type="text"]');
+        if (mobileSearchInput) {
+            let searchTimeout;
+            mobileSearchInput.addEventListener('input', function (e) {
+                clearTimeout(searchTimeout);
+                searchTimeout = setTimeout(() => {
+                    performSearch(e.target.value);
+                }, 300);
+            });
+        }
+
+        // Close search results when clicking outside
+        document.addEventListener('click', function (event) {
+            const searchResultsContainer = document.getElementById('searchResults');
+            const searchInputs = document.querySelectorAll('input[type="text"]');
+            let clickedOnSearch = false;
+
+            searchInputs.forEach(input => {
+                if (input.contains(event.target) || event.target === input) {
+                    clickedOnSearch = true;
+                }
+            });
+
+            if (searchResultsContainer && !searchResultsContainer.contains(event.target) && !clickedOnSearch) {
+                clearSearchResults();
+            }
+        });
+
+        // Keyboard shortcuts for search
+        document.addEventListener('keydown', function (event) {
+            // Ctrl/Cmd + K to focus search
+            if ((event.ctrlKey || event.metaKey) && event.key === 'k') {
+                event.preventDefault();
+                const searchInput = document.querySelector('.lg\\:flex input[type="text"]') ||
+                    document.querySelector('#searchOverlay input[type="text"]');
+                if (searchInput) {
+                    searchInput.focus();
+                }
+            }
+
+            // Escape to clear search
+            if (event.key === 'Escape' && isSearchActive) {
+                clearSearchResults();
+                const searchInputs = document.querySelectorAll('input[type="text"]');
+                searchInputs.forEach(input => {
+                    if (input.placeholder.includes('Search')) {
+                        input.blur();
+                    }
+                });
+            }
+        });
+        // END OF BLOCK TO ADD ↑
+
+        // Handle window resize to maintain chart proportions
+        window.addEventListener('resize', function () {
+            if (attendanceChart) {
+                attendanceChart.resize();
+            }
+            if (weeklyChart) {
+                weeklyChart.resize();
+            }
+        });
+
+        function updateClock() {
+            // Create a new Date object
+            const now = new Date();
+
+            // Convert to IST (UTC+5:30)
+            const istOffset = 5.5 * 60 * 60 * 1000; // IST is UTC+5:30
+            const utc = now.getTime() + (now.getTimezoneOffset() * 60000);
+            const istTime = new Date(utc + istOffset);
+
+            // Format time (HH:MM:SS)
+            const hours = istTime.getHours().toString().padStart(2, '0');
+            const minutes = istTime.getMinutes().toString().padStart(2, '0');
+            const seconds = istTime.getSeconds().toString().padStart(2, '0');
+            const timeString = `${hours}:${minutes}:${seconds}`;
+
+            // Format date
+            const options = {
+                weekday: 'long',
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric',
+                timeZone: 'Asia/Kolkata'
+            };
+            const dateString = istTime.toLocaleDateString('en-IN', options);
+
+            // Update the display
+            document.getElementById('timeDisplay').textContent = timeString;
+            document.getElementById('dateDisplay').textContent = dateString;
+        }
+
+        // Update clock immediately
+        updateClock();
+
+        // Update clock every second
+        setInterval(updateClock, 1000);
+
+
+
+        // Inspirational quotes array
+        const quotes = [
+            "Success is not final, failure is not fatal: it is the courage to continue that counts.",
+            "The only way to do great work is to love what you do.",
+            "Today is the first day of the rest of your life.",
+            "Believe you can and you're halfway there.",
+            "Your limitation—it's only your imagination.",
+            "Don't wait for opportunity. Create it.",
+            "Success doesn't just find you. You have to go out and get it.",
+            "The future belongs to those who believe in the beauty of their dreams."
+        ];
+
+
+        // Initialize quote
+        function initializeQuote() {
+            const randomQuote = quotes[Math.floor(Math.random() * quotes.length)];
+            document.getElementById('dailyQuote').textContent = `"${randomQuote}"`;
+        }
+
+        // Call the function once DOM is ready
+        document.addEventListener('DOMContentLoaded', async function () {
+            const data = await getProfile();
+            getStats(data.intern_id);
+            createAttendanceChart(data.intern_id);
+            createWeeklyAttendanceChart(data.intern_id);
+            loadAllTasks(data.intern_id)
+            intern_id = data.intern_id
+            //addTask(data.intern_id)
+            gettask();
+        });
+        // Initialize on load
+        window.addEventListener('load', function () {
+            initializeQuote();
+            initializeWeather();
+        });
+
+        // Refresh intervals
+        setInterval(initializeQuote, 30000);
+        setInterval(initializeWeather, 600000);
+    </script>
+</body>
+
+</html>

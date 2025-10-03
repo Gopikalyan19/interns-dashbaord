@@ -1,0 +1,1082 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Attendance Management</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f8fa;
+        }
+
+        .sidebar {
+            width: 16rem;
+            background-color: #ffffff;
+            border-right: 1px solid #e5e7eb;
+            transition: transform 0.3s ease-in-out;
+            transform: translateX(-100%);
+        }
+
+        .sidebar.active {
+            transform: translateX(0);
+        }
+
+        @media (min-width: 1024px) {
+            .sidebar {
+                transform: translateX(0);
+            }
+
+            .main-content {
+                margin-left: 16rem;
+            }
+        }
+
+        /* Custom scrollbar for sidebar */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 4px;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+
+<body class="antialiased">
+    <!-- Mobile Menu Overlay -->
+    <div id="mobileMenuOverlay" class="fixed inset-0 z-40 bg-black bg-opacity-50 lg:hidden hidden"></div>
+
+    <!-- Header -->
+    <header class="bg-white border-b border-gray-200 fixed top-0 left-0 right-0 z-30 lg:left-64">
+        <div class="flex items-center justify-between px-3 sm:px-4 py-3">
+            <!-- Left Section -->
+            <div class="flex items-center flex-1 space-x-3">
+                <!-- Mobile Menu Button -->
+                <button id="mobileMenuBtn" class="lg:hidden p-2 rounded-md hover:bg-gray-100">
+                    <i class="fas fa-bars text-gray-600"></i>
+                </button>
+
+                <!-- Logo (visible on mobile) -->
+                <div class="lg:hidden flex items-center">
+                    <div class="w-7 h-7 sm:w-8 sm:h-8 bg-black rounded-lg flex items-center justify-center mr-2">
+                        <span class="text-white font-bold text-xs sm:text-sm">I</span>
+                    </div>
+                    <span class="font-semibold text-gray-900 text-sm sm:text-base">InternHub</span>
+                </div>
+            </div>
+
+            <!-- Right Section -->
+            <div class="flex items-center space-x-2 sm:space-x-4">
+                <!-- Export Section -->
+                <div class="relative text-left">
+
+                    <!-- Desktop Export Button (hidden on mobile) -->
+                    <div class="hidden sm:inline-block">
+                        <button id="exportBtn" type="button"
+                            class="inline-flex justify-center items-center py-2 px-4 rounded-lg text-sm font-medium text-white bg-black hover:bg-gray-800 transition-colors shadow">
+                            <i class="fas fa-download mr-2"></i>
+                            Export
+                        </button>
+                        <!-- Dropdown for Desktop -->
+                        <div id="exportDropdown"
+                            class="origin-top-right absolute right-0 mt-2 w-40 rounded-md shadow-lg bg-white ring-1 ring-black ring-opacity-5 hidden z-10">
+                            <div class="py-1">
+                                <button id="exportCsv"
+                                    class="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Download
+                                    CSV</button>
+                                <button id="exportExcel"
+                                    class="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Download
+                                    Excel</button>
+                                <button id="exportPdf"
+                                    class="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Download
+                                    PDF</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Mobile Export Button (hidden on desktop) -->
+                    <div class="sm:hidden inline-block">
+                        <button id="mobileExportBtn" type="button"
+                            class="inline-flex justify-center items-center p-2 rounded-full text-white bg-black hover:bg-gray-800 transition-colors shadow">
+                            <i class="fas fa-download"></i>
+                        </button>
+                        <!-- Dropdown for Mobile -->
+                        <div id="mobileExportDropdown"
+                            class="origin-top-right absolute right-0 mt-2 w-40 rounded-md shadow-lg bg-white ring-1 ring-black ring-opacity-5 hidden z-10">
+                            <div class="py-1">
+                                <button id="mobileExportCsv"
+                                    class="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">CSV</button>
+                                <button id="mobileExportExcel"
+                                    class="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Excel</button>
+                                <button id="mobileExportPdf"
+                                    class="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">PDF</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <!-- Notifications -->
+                <div class="relative">
+                    <button id="notificationBtn"
+                        class="relative p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-md">
+                        <i class="fas fa-bell text-sm"></i>
+                        <span class="absolute -top-1 -right-1 w-2 h-2 bg-red-500 rounded-full"></span>
+                    </button>
+
+                    <!-- Notifications Dropdown -->
+                    <div id="notificationDropdown"
+                        class="hidden absolute right-0 mt-2 w-80 bg-white rounded-lg shadow-lg border border-gray-200 z-50">
+                        <div class="p-3 border-b border-gray-200">
+                            <h3 class="text-sm font-semibold text-gray-900">Notifications</h3>
+                        </div>
+                        <div class="max-h-64 overflow-y-auto">
+                            <div class="p-3 hover:bg-gray-50 border-b border-gray-100">
+                                <div class="flex items-start space-x-3">
+                                    <div class="w-2 h-2 bg-blue-500 rounded-full mt-2"></div>
+                                    <div class="flex-1">
+                                        <p class="text-sm text-gray-900">New task assigned: Q3 Report Analysis</p>
+                                        <p class="text-xs text-gray-500 mt-1">2 minutes ago</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="p-3 hover:bg-gray-50 border-b border-gray-100">
+                                <div class="flex items-start space-x-3">
+                                    <div class="w-2 h-2 bg-green-500 rounded-full mt-2"></div>
+                                    <div class="flex-1">
+                                        <p class="text-sm text-gray-900">Feedback received on your report</p>
+                                        <p class="text-xs text-gray-500 mt-1">1 hour ago</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="p-3 hover:bg-gray-50">
+                                <div class="flex items-start space-x-3">
+                                    <div class="w-2 h-2 bg-yellow-500 rounded-full mt-2"></div>
+                                    <div class="flex-1">
+                                        <p class="text-sm text-gray-900">Attendance update required</p>
+                                        <p class="text-xs text-gray-500 mt-1">3 hours ago</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="p-3 border-t border-gray-200 text-center">
+                            <a href="#" class="text-sm text-blue-600 hover:text-blue-800">View all notifications</a>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- User Profile Dropdown -->
+                <div class="relative">
+                    <button id="profileBtn"
+                        class="flex items-center space-x-1 sm:space-x-2 cursor-pointer hover:bg-gray-100 rounded-lg p-1">
+                        <div>
+                            <picture>
+                                <!-- ✅ Tailwind profile image -->
+                                <img id="profile_img" alt="Profile image"
+                                    class="w-10 h-10 rounded-full object-cover border border-gray-300" />
+                            </picture>
+                        </div>
+                        <span class="hidden sm:block text-xs sm:text-sm font-medium text-gray-700"
+                            id="iname">John</span>
+                        <i class="fas fa-chevron-down text-xs text-gray-500"></i>
+                    </button>
+
+                    <!-- Profile Dropdown -->
+                    <div id="profileDropdown"
+                        class="hidden absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg border border-gray-200 z-50">
+                        <div class="p-3 border-b border-gray-200">
+                            <p class="text-sm font-semibold text-gray-900" id="ifname">John Doe</p>
+                            <p class="text-xs text-gray-500">Intern</p>
+                        </div>
+                        <div class="py-2">
+                            <a href="#" class="flex items-center px-3 py-2 text-sm text-gray-700 hover:bg-gray-50">
+                                <i class="fas fa-user w-4 text-center mr-3"></i>
+                                View Profile
+                            </a>
+                            <a href="#" class="flex items-center px-3 py-2 text-sm text-gray-700 hover:bg-gray-50">
+                                <i class="fas fa-cog w-4 text-center mr-3"></i>
+                                Settings
+                            </a>
+                            <a href="#" class="flex items-center px-3 py-2 text-sm text-gray-700 hover:bg-gray-50">
+                                <i class="fas fa-life-ring w-4 text-center mr-3"></i>
+                                Help & Support
+                            </a>
+                            <hr class="my-2">
+                            <a href="#" class="flex items-center px-3 py-2 text-sm text-red-600 hover:bg-red-50">
+                                <i class="fas fa-sign-out-alt w-4 text-center mr-3"></i>
+                                Logout
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Sidebar -->
+    <aside id="sidebar" class="fixed top-0 left-0 h-full z-50 lg:z-auto sidebar">
+        <!-- Logo -->
+        <div class="flex items-center px-6 py-4 border-b border-gray-200">
+            <div class="w-8 h-8 bg-black rounded-lg flex items-center justify-center mr-3">
+                <span class="text-white font-bold text-sm">I</span>
+            </div>
+            <span class="font-semibold text-gray-900 text-lg">InternHub</span>
+        </div>
+
+
+
+        <!-- Navigation -->
+        <nav class="flex-1 px-4 py-6 overflow-y-auto custom-scrollbar">
+            <ul class="space-y-2">
+                <li>
+                    <a href="Intern-Dadhboard.html"
+                        class="flex items-center px-3 py-2 text-gray-600 hover:text-gray-900 hover:bg-gray-50 rounded-lg">
+                        <i class="fas fa-th-large w-5 text-center mr-3"></i>
+                        Dashboard
+                    </a>
+                </li>
+                <li>
+                    <a href="Intern-Attendence.html"
+                        class="flex items-center px-3 py-2 text-gray-900 bg-gray-100 rounded-lg font-medium">
+
+
+                        <i class="fas fa-calendar-check w-5 text-center mr-3"></i>
+                        My Attendance
+                    </a>
+                </li>
+                <li>
+                    <a href="Intern-Report-page.html"
+                        class="flex items-center px-3 py-2 text-gray-600 hover:text-gray-900 hover:bg-gray-50 rounded-lg">
+                        <i class="fas fa-file-alt w-5 text-center mr-3"></i>
+                        My Reports
+                    </a>
+                </li>
+                <li>
+                    <a href="Intern-Performance.html"
+                        class="flex items-center px-3 py-2 text-gray-600 hover:text-gray-900 hover:bg-gray-50 rounded-lg">
+                        <i class="fas fa-chart-line w-5 text-center mr-3"></i>
+                        My Performance
+                    </a>
+                </li>
+
+                <li>
+                    <a href="Intern-Document-page.html"
+                        class="flex items-center px-3 py-2 text-gray-600 hover:text-gray-900 hover:bg-gray-50 rounded-lg">
+                        <i class="fas fa-folder w-5 text-center mr-3"></i>
+                        My Documents
+                    </a>
+                </li>
+
+
+            </ul>
+
+
+
+            <!-- Digital Clock Section -->
+            <div class="mt-4">
+                <div class="text-xs text-gray-500 mb-1">India Standard Time (IST)</div>
+                <div id="digitalClock" class="bg-white rounded-lg px-4 py-2 shadow-sm">
+                    <div class="font-mono text-lg font-semibold text-gray-800" id="timeDisplay">
+                        00:00:00
+                    </div>
+                    <div class="text-xs text-gray-500" id="dateDisplay">
+                        Loading...
+                    </div>
+                </div>
+            </div>
+            </div>
+            </div>
+        </nav>
+    </aside>
+
+
+    <!-- Main Content Area -->
+    <main class="main-content min-h-screen pt-4 pb-12 lg:pb-4 lg:pt-8 relative z-10">
+        <br>
+        <div class="px-4 lg:px-8 mt-16 lg:mt-0">
+
+            <!-- Section A: Filters & Controls -->
+            <div class="bg-white rounded-xl p-4 lg:p-6 border border-gray-200 shadow-sm mb-8 mt-4">
+                <h2 class="text-lg font-semibold text-gray-900 mb-4">Filters & Controls</h2>
+                <div class="grid grid-cols-1 lg:grid-cols-1 gap-4">
+                    <select id="dateRangeFilter"
+                        class="rounded-lg border-gray-300 focus:border-black focus:ring-0 text-sm">
+                        <option value="this-month">This Month</option>
+                        <option value="last-month">Last Month</option>
+                        <option value="this-year">This Year</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Section B: Attendance Display (Calendar & Mini-Summary) -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+                <!-- Main Calendar View -->
+                <div class="lg:col-span-2 bg-white rounded-xl p-4 lg:p-6 border border-gray-200 shadow-sm">
+                    <div class="flex flex-col sm:flex-row items-center justify-between mb-4 gap-4">
+                        <h2 class="text-lg font-semibold text-gray-900">Monthly Attendance</h2>
+                        <div class="flex items-center space-x-2 sm:space-x-4">
+                            <button id="prevMonth" class="p-2 rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200">
+                                <i class="fas fa-chevron-left"></i>
+                            </button>
+                            <span id="currentMonthYear" class="text-lg font-medium text-gray-800"></span>
+                            <button id="nextMonth" class="p-2 rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200">
+                                <i class="fas fa-chevron-right"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-7 gap-2 text-center text-sm font-medium text-gray-500 mb-2">
+                        <span>Sun</span>
+                        <span>Mon</span>
+                        <span>Tue</span>
+                        <span>Wed</span>
+                        <span>Thu</span>
+                        <span>Fri</span>
+                        <span>Sat</span>
+                    </div>
+                    <div id="calendar" class="grid grid-cols-7 gap-2">
+                        <!-- Calendar cells will be dynamically generated here -->
+                    </div>
+                    <div class="flex items-center justify-center space-x-4 mt-4 text-sm font-medium">
+                        <div class="flex items-center">
+                            <div class="w-3 h-3 bg-green-500 rounded-full mr-2"></div>
+                            <span>Present</span>
+                        </div>
+                        <div class="flex items-center">
+                            <div class="w-3 h-3 bg-red-500 rounded-full mr-2"></div>
+                            <span>Absent</span>
+                        </div>
+                        <div class="flex items-center">
+                            <div class="w-3 h-3 bg-yellow-400 rounded-full mr-2"></div>
+                            <span>Leave</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Mini Summary Card -->
+                <div class="bg-white rounded-xl p-4 lg:p-6 border border-gray-200 shadow-sm">
+                    <h2 class="text-lg font-semibold text-gray-900 mb-4">Your Summary</h2>
+                    <div class="flex flex-col space-y-4">
+                        <div class="flex justify-between items-center py-2 border-b border-gray-200 last:border-b-0">
+                            <span class="text-gray-600">Present %</span>
+                            <span id="presentPercentage" class="text-lg font-bold text-gray-900">0%</span>
+                        </div>
+                        <div class="flex justify-between items-center py-2 border-b border-gray-200 last:border-b-0">
+                            <span class="text-gray-600">Total Working Days</span>
+                            <span id="totalWorkingDays" class="text-lg font-bold text-gray-900">0</span>
+                        </div>
+                        <div class="flex justify-between items-center py-2 border-b border-gray-200 last:border-b-0">
+                            <span class="text-gray-600">Leaves Taken</span>
+                            <span id="leavesTaken" class="text-lg font-bold text-gray-900">0</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Section C: Actions & Insights -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Quick Insights -->
+                <div class="bg-white rounded-xl p-4 lg:p-6 border border-gray-200 shadow-sm">
+                    <h2 class="text-lg font-semibold text-gray-900 mb-4">Quick Insights</h2>
+                    <ul class="space-y-3 text-gray-600 text-sm">
+                        <li class="flex items-start">
+                            <i class="fas fa-award text-yellow-500 mr-3 mt-1"></i>
+                            <span>Highest attendance in team: <b class="text-gray-900" id="hname">Intern X</b><span
+                                    id="hper">(98%)</span></span>
+                        </li>
+                        <li class="flex items-start">
+                            <i class="fas fa-exclamation-triangle text-red-500 mr-3 mt-1"></i>
+                            <span>Lowest attendance this month: <b class="text-gray-900" id="lname">Intern Y</b><span
+                                    id="lper"> (60%)</span></span>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- Daily Check-in/out -->
+                <div class="bg-white rounded-xl p-4 lg:p-6 border border-gray-200 shadow-sm">
+                    <div class="flex flex-col sm:flex-row items-center justify-between mb-4 gap-4">
+                        <h2 class="text-lg font-semibold text-gray-900">Daily Check-in / Check-out</h2>
+                        <div class="flex items-center space-x-2 sm:space-x-4">
+                            <div id="statusMessage" class="text-sm text-gray-600"></div>
+                            <button id="checkInOutBtn"
+                                class="py-2 px-4 rounded-lg text-sm font-medium text-white bg-black hover:bg-gray-800 transition-colors shadow-lg">
+                                Check In
+                            </button>
+                        </div>
+                    </div>
+                    <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
+                        <div class="text-sm text-gray-500">
+                            <span id="checkInTime" class="mr-4">Check-in: --:--</span>
+                            <span id="checkOutTime">Check-out: --:--</span>
+                        </div>
+                    </div>
+                    <!-- Leave Request Button -->
+                    <button id="leaveRequestBtn"
+                        class="mt-4 w-full py-2 px-4 rounded-lg text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 transition-colors shadow-lg">
+                        Request Leave
+                    </button>
+                </div>
+            </div>
+
+            <!-- Custom Alert/Modal -->
+            <div id="modal"
+                class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full hidden z-[100]">
+                <div class="relative top-20 mx-auto p-5 border w-96 shadow-lg rounded-md bg-white">
+                    <div class="mt-3 text-center">
+                        <h3 id="modalTitle" class="text-lg leading-6 font-medium text-gray-900"></h3>
+                        <div class="mt-2 px-7 py-3">
+                            <p id="modalBody" class="text-sm text-gray-500"></p>
+                        </div>
+                        <div class="items-center px-4 py-3">
+                            <button id="modalOkBtn"
+                                class="px-4 py-2 bg-black text-white text-base font-medium rounded-md w-full shadow-sm hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-gray-300">
+                                OK
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Chatbox Modal -->
+            <div id="chatModal"
+                class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full hidden z-[100]">
+                <div
+                    class="relative top-20 mx-auto p-5 border w-96 shadow-lg rounded-md bg-white flex flex-col h-[70vh]">
+                    <div class="flex-shrink-0 flex items-center justify-between border-b p-4">
+                        <h3 class="text-lg font-semibold text-gray-900">Chat with HR</h3>
+                        <button id="closeChatBtn" class="text-gray-500 hover:text-gray-700">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                    <div id="chatHistory" class="flex-grow p-4 overflow-y-auto custom-scrollbar space-y-4">
+                        <!-- Chat messages will be added here -->
+                        <div class="flex justify-start">
+                            <div class="bg-gray-200 text-gray-800 p-3 rounded-xl rounded-bl-none max-w-[75%]">
+                                Hi, how can I help you today?
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex-shrink-0 p-4 border-t">
+                        <div class="flex space-x-2">
+                            <input type="text" id="chatInput" placeholder="Type a message..."
+                                class="flex-grow rounded-full border border-gray-300 px-4 py-2 focus:ring-blue-500 focus:border-blue-500">
+                            <button id="sendMessageBtn"
+                                class="p-3 bg-blue-600 text-white rounded-full hover:bg-blue-700">
+                                <i class="fas fa-paper-plane"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Leave Request Modal -->
+            <div id="leaveModal"
+                class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full hidden z-[100]">
+                <div class="relative top-20 mx-auto p-5 border w-full max-w-sm shadow-lg rounded-md bg-white">
+                    <div class="mt-3 text-center">
+                        <h3 class="text-lg leading-6 font-medium text-gray-900">Request Leave</h3>
+                        <form id="leaveForm" class="mt-4 space-y-4 text-left">
+                            <div>
+                                <label for="reason" class="block text-sm font-medium text-gray-700">Reason</label>
+                                <textarea id="reason" name="reason" rows="3"
+                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                                    required></textarea>
+                            </div>
+                            <div>
+                                <label for="startDate" class="block text-sm font-medium text-gray-700">Start
+                                    Date</label>
+                                <input type="date" id="startDate" name="startDate"
+                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                                    required>
+                            </div>
+                            <div>
+                                <label for="endDate" class="block text-sm font-medium text-gray-700">End Date</label>
+                                <input type="date" id="endDate" name="endDate"
+                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                                    required>
+                            </div>
+                            <div>
+                                <label for="numDays" class="block text-sm font-medium text-gray-700">Number of
+                                    Days</label>
+                                <input type="number" id="numDays" name="numDays" readonly
+                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm bg-gray-100 text-gray-500 sm:text-sm"
+                                    required>
+                            </div>
+                            <div class="items-center px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6">
+                                <button type="submit"
+                                    class="inline-flex w-full justify-center rounded-md border border-transparent bg-blue-600 px-4 py-2 text-base font-medium text-white shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 sm:ml-3 sm:w-auto sm:text-sm">
+                                    Submit
+                                </button>
+                                <button type="button" id="cancelLeaveBtn"
+                                    class="mt-3 inline-flex w-full justify-center rounded-md border border-gray-300 bg-white px-4 py-2 text-base font-medium text-gray-700 shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 sm:mt-0 sm:w-auto sm:text-sm">
+                                    Cancel
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', async function () {
+            const intern_id = null;
+            // Dropdowns, mobile menu, chatbox, clock initializations
+            function initDropdowns() {
+                const exportBtn = document.getElementById('exportBtn');
+                const exportDropdown = document.getElementById('exportDropdown');
+                const mobileExportBtn = document.getElementById('mobileExportBtn');
+                const mobileExportDropdown = document.getElementById('mobileExportDropdown');
+                const notificationBtn = document.getElementById('notificationBtn');
+                const notificationDropdown = document.getElementById('notificationDropdown');
+                const profileBtn = document.getElementById('profileBtn');
+                const profileDropdown = document.getElementById('profileDropdown');
+
+                if (exportBtn && exportDropdown) {
+                    exportBtn.addEventListener('click', e => {
+                        e.stopPropagation();
+                        exportDropdown.classList.toggle('hidden');
+                        mobileExportDropdown.classList.add('hidden');
+                        notificationDropdown.classList.add('hidden');
+                        profileDropdown.classList.add('hidden');
+                    });
+                }
+                if (mobileExportBtn && mobileExportDropdown) {
+                    mobileExportBtn.addEventListener('click', e => {
+                        e.stopPropagation();
+                        mobileExportDropdown.classList.toggle('hidden');
+                        exportDropdown.classList.add('hidden');
+                        notificationDropdown.classList.add('hidden');
+                        profileDropdown.classList.add('hidden');
+                    });
+                }
+                if (notificationBtn && notificationDropdown) {
+                    notificationBtn.addEventListener('click', e => {
+                        e.stopPropagation();
+                        notificationDropdown.classList.toggle('hidden');
+                        exportDropdown.classList.add('hidden');
+                        mobileExportDropdown.classList.add('hidden');
+                        profileDropdown.classList.add('hidden');
+                    });
+                }
+                if (profileBtn && profileDropdown) {
+                    profileBtn.addEventListener('click', e => {
+                        e.stopPropagation();
+                        profileDropdown.classList.toggle('hidden');
+                        exportDropdown.classList.add('hidden');
+                        mobileExportDropdown.classList.add('hidden');
+                        notificationDropdown.classList.add('hidden');
+                    });
+                }
+                document.addEventListener('click', event => {
+                    if (exportDropdown && !exportBtn.contains(event.target) && !exportDropdown.contains(event.target)) {
+                        exportDropdown.classList.add('hidden');
+                    }
+                    if (mobileExportDropdown && !mobileExportBtn.contains(event.target) && !mobileExportDropdown.contains(event.target)) {
+                        mobileExportDropdown.classList.add('hidden');
+                    }
+                    if (notificationDropdown && !notificationBtn.contains(event.target) && !notificationDropdown.contains(event.target)) {
+                        notificationDropdown.classList.add('hidden');
+                    }
+                    if (profileDropdown && !profileBtn.contains(event.target) && !profileDropdown.contains(event.target)) {
+                        profileDropdown.classList.add('hidden');
+                    }
+                });
+            }
+
+            function initMobileMenu() {
+                const mobileMenuBtn = document.getElementById('mobileMenuBtn');
+                const sidebar = document.getElementById('sidebar');
+                const mobileMenuOverlay = document.getElementById('mobileMenuOverlay');
+
+                if (mobileMenuBtn && sidebar && mobileMenuOverlay) {
+                    mobileMenuBtn.addEventListener('click', () => {
+                        sidebar.classList.toggle('active');
+                        mobileMenuOverlay.classList.toggle('hidden');
+                    });
+                    mobileMenuOverlay.addEventListener('click', () => {
+                        sidebar.classList.remove('active');
+                        mobileMenuOverlay.classList.add('hidden');
+                    });
+                }
+            }
+
+            function initChatbox() {
+                const chatModal = document.getElementById('chatModal');
+                const chatBtn = document.createElement('button');
+                chatBtn.id = 'chatBtn';
+                chatBtn.className = 'p-2 rounded-md hover:bg-gray-100';
+                chatBtn.innerHTML = '<i class="fas fa-comment-dots text-gray-600"></i>';
+                document.querySelector('.flex-1.space-x-3')?.appendChild(chatBtn);
+
+                const closeChatBtn = document.getElementById('closeChatBtn');
+                const chatInput = document.getElementById('chatInput');
+                const sendMessageBtn = document.getElementById('sendMessageBtn');
+                const chatHistory = document.getElementById('chatHistory');
+
+                chatBtn.addEventListener('click', () => chatModal.classList.remove('hidden'));
+                closeChatBtn?.addEventListener('click', () => chatModal.classList.add('hidden'));
+                sendMessageBtn?.addEventListener('click', sendMessage);
+                chatInput?.addEventListener('keydown', e => { if (e.key === 'Enter') sendMessage(); });
+
+                function sendMessage() {
+                    const message = chatInput.value.trim();
+                    if (!message) return;
+                    addMessage(message, 'sent');
+                    chatInput.value = '';
+                    setTimeout(() => {
+                        addMessage("Thank you for your message. An HR representative will get back to you shortly.", 'received');
+                    }, 1000);
+                }
+                function addMessage(text, type) {
+                    const messageDiv = document.createElement('div');
+                    messageDiv.className = `flex ${type === 'sent' ? 'justify-end' : 'justify-start'}`;
+                    messageDiv.innerHTML = `<div class="p-3 rounded-xl max-w-[75%] ${type === 'sent' ? 'bg-blue-600 text-white rounded-br-none' : 'bg-gray-200 text-gray-800 rounded-bl-none'}">${text}</div>`;
+                    chatHistory.appendChild(messageDiv);
+                    chatHistory.scrollTop = chatHistory.scrollHeight;
+                }
+            }
+
+            // Digital Clock
+            function updateDigitalClock() {
+                const now = new Date();
+                const options = { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false };
+                const timeString = now.toLocaleTimeString('en-US', options);
+                const dateOptions = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+                const dateString = now.toLocaleDateString('en-US', dateOptions);
+
+                document.getElementById('timeDisplay').textContent = timeString;
+                document.getElementById('dateDisplay').textContent = dateString;
+            }
+            async function getProfile() {
+                try {
+                    const token = localStorage.getItem("token");
+
+                    const res = await fetch("http://localhost:3006/api/profile", {
+                        method: "GET",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "Authorization": `Bearer ${token}`
+                        }
+                    });
+
+                    if (!res.ok) {
+                        throw new Error(`HTTP error! Status: ${res.status}`);
+                    }
+
+
+
+                    const data = await res.json();
+                    const intern_id = data.intern_id;
+                    //console.log("intern id" + intern_id)
+                    //console.log("Response data:", data);
+                    document.getElementById("iname").textContent = data.username;
+                    document.getElementById("ifname").textContent = data.full_name;
+                    document.getElementById("profile_img").src = `../Doctors/Mounika Dashboard/${data.profile_image}`;
+                    return data; // return full profile if needed
+                } catch (error) {
+                    console.error("Fetch error:", error);
+                }
+            }
+            const res = await getProfile()
+            let internId = res.intern_id;
+            //console.log(internId)
+            // Initialize UI components
+            initDropdowns();
+            initMobileMenu();
+            initChatbox();
+            updateDigitalClock();
+            setInterval(updateDigitalClock, 1000);
+
+
+            // Elements
+
+            const dateRangeFilter = document.getElementById('dateRangeFilter');
+            const calendarElement = document.getElementById('calendar');
+            const currentMonthYearElement = document.getElementById('currentMonthYear');
+            const prevMonthBtn = document.getElementById('prevMonth');
+            const nextMonthBtn = document.getElementById('nextMonth');
+            const presentPercentageElement = document.getElementById('presentPercentage');
+            const totalWorkingDaysElement = document.getElementById('totalWorkingDays');
+            const leavesTakenElement = document.getElementById('leavesTaken');
+            const checkInOutBtn = document.getElementById('checkInOutBtn');
+            const checkInTimeElement = document.getElementById('checkInTime');
+            const checkOutTimeElement = document.getElementById('checkOutTime');
+            const statusMessageElement = document.getElementById('statusMessage');
+            const modal = document.getElementById('modal');
+            const modalTitle = document.getElementById('modalTitle');
+            const modalBody = document.getElementById('modalBody');
+            const modalOkBtn = document.getElementById('modalOkBtn');
+            const leaveRequestBtn = document.getElementById('leaveRequestBtn');
+
+            const leaveModal = document.getElementById('leaveModal');
+            const leaveForm = document.getElementById('leaveForm');
+            const cancelLeaveBtn = document.getElementById('cancelLeaveBtn');
+            const startDateInput = document.getElementById('startDate');
+            const endDateInput = document.getElementById('endDate');
+            const numDaysInput = document.getElementById('numDays');
+
+            // Intern ID hardcoded (replace with actual user context if available)
+
+
+            // Current date & view state
+            let currentDate = new Date();
+            let currentView = 'this-month';
+
+            // Custom alert modal
+            function showAlert(title, message) {
+                modalTitle.textContent = title;
+                modalBody.textContent = message;
+                modal.classList.remove('hidden');
+            }
+            modalOkBtn.onclick = () => modal.classList.add('hidden');
+
+            // Format time string HH:MM AM/PM from 24h HH:MM:SS
+            function formatTimeTo12Hour(timeStr) {
+                if (!timeStr) return '--:--';
+                const [hourStr, minute] = timeStr.split(':');
+                let hour = parseInt(hourStr, 10);
+                const ampm = hour >= 12 ? 'PM' : 'AM';
+                hour = hour % 12 || 12;
+                return `${hour}:${minute} ${ampm}`;
+            }
+
+            // Attendance data loaded from backend: { day: {status, checkIn, checkOut} }
+            let attendanceData = {};
+            async function fetchhighper() {
+                fetch('http://localhost:3006/api/attendance/insights')
+                    .then(res => res.json())
+                    .then(data => {
+                        if (data.highest) {
+                            document.getElementById('hname').textContent = data.highest.name;
+                            document.getElementById('hper').textContent = `(${data.highest.percentage}%)`;
+                        }
+                        if (data.lowest) {
+                            document.getElementById('lname').textContent = data.lowest.name;
+                            document.getElementById('lper').textContent = `(${data.lowest.percentage}%)`;
+                        }
+                    })
+                    .catch(console.error);
+            }
+            // Fetch attendance data from backend API
+            async function fetchAttendanceData(year, month) {
+                try {
+                    const response = await fetch(`http://localhost:3006/api/attendance?intern_id=${internId}&year=${year}&month=${String(month).padStart(2, '0')}`);
+                    if (!response.ok) throw new Error('Failed to fetch attendance data');
+                    const data = await response.json();
+                    attendanceData = data.attendanceByDay || {};
+                    fetchhighper()
+                    generateCalendar(year, month - 1);
+                    updateSummaryStats();
+                    updateCheckInOutStatus();
+                } catch (error) {
+                    console.error('Error fetching attendance:', error);
+                    showAlert('Error', 'Could not load attendance data.');
+                }
+            }
+
+            // Generate calendar with dynamic attendanceData
+            function generateCalendar(year, month) {
+                calendarElement.innerHTML = '';
+                const firstDay = new Date(year, month, 1).getDay();
+                const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+                currentMonthYearElement.textContent = new Date(year, month).toLocaleString('default', { month: 'long', year: 'numeric' });
+
+                for (let i = 0; i < firstDay; i++) {
+                    const emptyCell = document.createElement('div');
+                    emptyCell.className = "p-2";
+                    calendarElement.appendChild(emptyCell);
+                }
+
+                for (let day = 1; day <= daysInMonth; day++) {
+                    const dayCell = document.createElement('div');
+                    const dayData = attendanceData[day];
+                    const dayStatus = dayData ? dayData.status : null;
+                    dayCell.className = `p-2 rounded-lg text-center font-medium transition-colors duration-200 shadow-sm cursor-default`;
+                    dayCell.textContent = day;
+
+                    if (dayStatus === 'Present') {
+                        dayCell.classList.add('bg-green-100', 'text-green-800');
+                    } else if (dayStatus === 'Absent') {
+                        dayCell.classList.add('bg-red-100', 'text-red-800');
+                    } else if (dayStatus === 'Leave') {
+                        dayCell.classList.add('bg-yellow-100', 'text-yellow-800');
+                    } else {
+                        dayCell.classList.add('bg-gray-50', 'text-gray-800');
+                    }
+                    calendarElement.appendChild(dayCell);
+                }
+            }
+
+            // Update attendance summary stats (present %, total present, leaves)
+            function updateSummaryStats() {
+                let present = 0;
+                let leave = 0;
+                let totalDays = Object.keys(attendanceData).length;
+
+                for (const day in attendanceData) {
+                    const status = attendanceData[day].status;
+                    if (status === 'Present') present++;
+                    else if (status === 'Leave') leave++;
+                }
+
+                const presentPercentage = totalDays > 0 ? ((present / totalDays) * 100).toFixed(0) : 0;
+                presentPercentageElement.textContent = `${presentPercentage}%`;
+                totalWorkingDaysElement.textContent = present;
+                leavesTakenElement.textContent = leave;
+            }
+
+            // Update Check In/Out button and times based on today's attendance
+            function updateCheckInOutStatus() {
+                const today = new Date().getDate();
+                const todayData = attendanceData[today];
+                if (!todayData || todayData.status === 'Absent') {
+                    checkInOutBtn.textContent = 'Check In';
+                    checkInOutBtn.disabled = false;
+                    checkInTimeElement.textContent = `Check-in: --:--`;
+                    checkOutTimeElement.textContent = `Check-out: --:--`;
+                    statusMessageElement.textContent = '';
+                } else if (todayData.status === 'Present') {
+                    checkInTimeElement.textContent = `Check-in: ${todayData.checkIn || '--:--'}`;
+                    checkOutTimeElement.textContent = `Check-out: ${todayData.checkOut || '--:--'}`;
+                    if (!todayData.checkOut) {
+                        checkInOutBtn.textContent = 'Check Out';
+                        checkInOutBtn.disabled = false;
+                        statusMessageElement.textContent = 'You are checked in for the day.';
+                    } else {
+                        checkInOutBtn.textContent = 'Checked Out';
+                        checkInOutBtn.disabled = true;
+                        statusMessageElement.textContent = 'You have checked out for the day.';
+                    }
+                }
+            }
+
+            // Handle Check In / Check Out button click - calls backend API
+            async function handleCheckInOut() {
+                try {
+                    checkInOutBtn.disabled = true; // prevent multiple clicks
+                    const response = await fetch('http://localhost:3006/api/attendance/checkinout', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ intern_id: internId }),
+                    });
+                    if (!response.ok) {
+                        const err = await response.json();
+                        showAlert('Error', err.error || 'Failed to check in/out');
+                        checkInOutBtn.disabled = false;
+                        return;
+                    }
+                    // Refresh attendance data after success
+                    await fetchAttendanceData(currentDate.getFullYear(), currentDate.getMonth() + 1);
+                } catch (error) {
+                    console.error('Error during check-in/out:', error);
+                    showAlert('Error', 'Failed to perform check-in/out.');
+                    checkInOutBtn.disabled = false;
+                }
+            }
+
+            // Handle date range selection changes
+            function handleDateRangeChange() {
+                currentView = dateRangeFilter.value;
+                if (currentView === 'this-year') {
+                    calendarElement.innerHTML = `<p class="text-center py-4 text-gray-500">Yearly view does not show a calendar. See summary.</p>`;
+                    // Optionally fetch yearly summary from backend if implemented
+                    presentPercentageElement.textContent = 'N/A';
+                    totalWorkingDaysElement.textContent = 'N/A';
+                    leavesTakenElement.textContent = 'N/A';
+                    prevMonthBtn.style.display = 'none';
+                    nextMonthBtn.style.display = 'none';
+                    currentMonthYearElement.textContent = `Year ${currentDate.getFullYear()}`;
+                } else {
+                    prevMonthBtn.style.display = 'inline-flex';
+                    nextMonthBtn.style.display = 'inline-flex';
+                    if (currentView === 'this-month') {
+                        currentDate = new Date();
+                    } else if (currentView === 'last-month') {
+                        currentDate = new Date();
+                        currentDate.setMonth(currentDate.getMonth() - 1);
+                    }
+                    fetchAttendanceData(currentDate.getFullYear(), currentDate.getMonth() + 1);
+                }
+            }
+
+            // Leave request modal logic
+            leaveRequestBtn?.addEventListener('click', () => {
+                leaveModal?.classList.remove('hidden');
+            });
+
+            cancelLeaveBtn?.addEventListener('click', () => {
+                leaveModal?.classList.add('hidden');
+                leaveForm?.reset();
+                numDaysInput.value = '';
+            });
+
+            leaveForm?.addEventListener('submit', async event => {
+                event.preventDefault();
+                const reason = document.getElementById('reason').value;
+                const startDate = startDateInput.value;
+                const endDate = endDateInput.value;
+                const numDays = numDaysInput.value;
+
+                if (!reason || !startDate || !endDate || numDays <= 0) {
+                    showAlert('Incomplete Form', 'Please fill out all fields and ensure the number of days is greater than 0.');
+                    return;
+                }
+
+                try {
+                    const response = await fetch('http://localhost:3006/api/leave-requests', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ intern_id: internId, from_date: startDate, to_date: endDate, number_of_working_days: numDays, reason }),
+                    });
+
+                    const data = await response.json();
+                    if (response.ok) {
+                       
+                        console.log('Leave Request Submitted:', { reason, startDate, endDate, numDays });
+                        showAlert('Leave Request Sent', `Your request for a ${numDays}-day leave has been sent for approval. Starting on ${startDate}.`);
+                        leaveModal.classList.add('hidden');
+                        leaveForm.reset();
+                        numDaysInput.value = '';
+                        leaveForm.reset();
+                       
+                    } else {
+                        alert(data.error || 'Failed to submit leave request');
+                    }
+                } catch (error) {
+                    console.error('Submit leave request error:', error);
+                    alert('Error submitting leave request');
+                }
+
+                // Simulated submission
+
+            });
+
+            function calculateDays() {
+                const start = new Date(startDateInput.value);
+                const end = new Date(endDateInput.value);
+                if (start && end && start <= end) {
+                    const oneDay = 1000 * 60 * 60 * 24;
+                    const diffInTime = end.getTime() - start.getTime();
+                    const diffInDays = Math.round(diffInTime / oneDay) + 1;
+                    numDaysInput.value = diffInDays;
+                } else {
+                    numDaysInput.value = '';
+                }
+            }
+            startDateInput?.addEventListener('change', calculateDays);
+            endDateInput?.addEventListener('change', calculateDays);
+
+            // Export functionality
+            function getAttendanceDataForExport() {
+                const data = [];
+                data.push(['Date', 'Status', 'Check-in Time', 'Check-out Time']);
+                const year = currentDate.getFullYear();
+                const month = currentDate.getMonth() + 1;
+                const daysInMonth = new Date(year, month, 0).getDate();
+
+                for (let day = 1; day <= daysInMonth; day++) {
+                    const dateStr = `${month}/${day}/${year}`;
+                    const entry = attendanceData[day] || {};
+                    const status = entry.status || 'N/A';
+                    const checkIn = entry.checkIn || 'N/A';
+                    const checkOut = entry.checkOut || 'N/A';
+                    data.push([dateStr, status, checkIn, checkOut]);
+                }
+                return data;
+            }
+
+            function exportToCsv(data, filename) {
+                const csvContent = data.map(e => e.join(",")).join("\n");
+                const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+                saveAs(blob, filename);
+            }
+
+            function exportToExcel(data, filename) {
+                const ws = XLSX.utils.aoa_to_sheet(data);
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, "Attendance");
+                XLSX.writeFile(wb, filename);
+            }
+
+            function exportToPdf(data, filename) {
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF();
+                const title = `Attendance Report for ${currentMonthYearElement.textContent}`;
+                doc.setFontSize(18);
+                doc.text(title, 14, 20);
+                doc.autoTable({
+                    head: [data[0]],
+                    body: data.slice(1),
+                    startY: 30,
+                    theme: 'striped',
+                    styles: { font: 'Inter', fontStyle: 'normal' },
+                    headStyles: { fillColor: [0, 0, 0], textColor: [255, 255, 255] }
+                });
+                doc.save(filename);
+            }
+
+            // Setup export buttons listeners
+            ['exportCsv', 'mobileExportCsv'].forEach(id => {
+                const btn = document.getElementById(id);
+                btn?.addEventListener('click', () => {
+                    const data = getAttendanceDataForExport();
+                    const filename = `attendance-report-${currentMonthYearElement.textContent.replace(/ /g, '-')}.csv`;
+                    exportToCsv(data, filename);
+                });
+            });
+            ['exportExcel', 'mobileExportExcel'].forEach(id => {
+                const btn = document.getElementById(id);
+                btn?.addEventListener('click', () => {
+                    const data = getAttendanceDataForExport();
+                    const filename = `attendance-report-${currentMonthYearElement.textContent.replace(/ /g, '-')}.xlsx`;
+                    exportToExcel(data, filename);
+                });
+            });
+            ['exportPdf', 'mobileExportPdf'].forEach(id => {
+                const btn = document.getElementById(id);
+                btn?.addEventListener('click', () => {
+                    const data = getAttendanceDataForExport();
+                    const filename = `attendance-report-${currentMonthYearElement.textContent.replace(/ /g, '-')}.pdf`;
+                    exportToPdf(data, filename);
+                });
+            });
+
+            // Event listeners for UI controls
+            dateRangeFilter?.addEventListener('change', handleDateRangeChange);
+
+            prevMonthBtn?.addEventListener('click', () => {
+                currentDate.setMonth(currentDate.getMonth() - 1);
+                fetchAttendanceData(currentDate.getFullYear(), currentDate.getMonth() + 1);
+            });
+
+            nextMonthBtn?.addEventListener('click', () => {
+                currentDate.setMonth(currentDate.getMonth() + 1);
+                fetchAttendanceData(currentDate.getFullYear(), currentDate.getMonth() + 1);
+            });
+
+            checkInOutBtn?.addEventListener('click', handleCheckInOut);
+
+            // Initial load
+            fetchAttendanceData(currentDate.getFullYear(), currentDate.getMonth() + 1);
+        });
+    </script>
+</body>
+
+</html>
